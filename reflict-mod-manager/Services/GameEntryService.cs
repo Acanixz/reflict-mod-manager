@@ -68,10 +68,15 @@ namespace reflict_mod_manager.Services
 
             Directory.CreateDirectory(gameFolderPath);
 
-            // Clone icon/thumbnail alongside the manifest
+            // Clone icon/thumbnail (returns relative paths, not usable right now)
             entry.IconPath = CopyAssetIntoFolder(entry.IconPath, gameFolderPath, "icon");
             entry.ThumbnailPath = CopyAssetIntoFolder(entry.ThumbnailPath, gameFolderPath, "thumbnail");
 
+            // Resolve absolute paths
+            entry.IconPath = PathHelper.ResolveAssetPath(entry.IconPath, gameFolderPath);
+            entry.ThumbnailPath = PathHelper.ResolveAssetPath(entry.ThumbnailPath, gameFolderPath);
+
+            // Write manifest file
             var manifestPath = Path.Combine(gameFolderPath, ManifestFileName);
             var result = _manifestSerializer.WriteGameManifest(manifestPath, entry);
 
