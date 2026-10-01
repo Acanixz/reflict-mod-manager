@@ -1,12 +1,101 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:reflict_mod_manager.ViewModels"
+        xmlns:models="using:reflict_mod_manager.Models"
+        xmlns:conv="using:Avalonia.Data.Converters"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="650"
         x:Class="reflict_mod_manager.Views.MainWindow"
-        x:DataType="vm:MainWindowViewModel"
+        x:DataType="vm:MainViewModel"
+        Width="1000" Height="650"
+        WindowStartupLocation="CenterScreen"
         Icon="/Assets/Icon.ico"
-        Title="Reflict Mod Manager">
+        Title="Reflict">
 
+    <Grid ColumnDefinitions="220,*" Background="#f8f8f8">
+
+        <!-- ===== Sidebar ===== -->
+        <Border Grid.Column="0" BorderThickness="0,0,1,0" BorderBrush="#ACA899">
+        <Grid Background="#F1EEE3" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+
+            <!-- Logo -->
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="16,16,16,8">
+                <Image Source="/Assets/Icon.png" Width="36" Height="36" RenderOptions.BitmapInterpolationMode="None"/>
+                <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="Reflict" FontSize="18" FontWeight="Bold" Foreground="#2A3E9C"/>
+                    <TextBlock Text="{Binding Library.Count, StringFormat='{}{0} games'}" FontSize="11" Opacity="0.7"/>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Static navigation -->
+            <StackPanel Grid.Row="1" Margin="8,4">
+                <Button Classes="nav-item" Command="{Binding NavigateHomeCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Image Source="/Assets/PlaceholderIcon.png" Width="16" Height="16"/>
+                        <TextBlock Text="Home"/>
+                    </StackPanel>
+                </Button>
+                <Button Classes="nav-item" Command="{Binding NavigateHelpCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Image Source="/Assets/PlaceholderIcon.png" Width="16" Height="16"/>
+                        <TextBlock Text="Help"/>
+                    </StackPanel>
+                </Button>
+                <Button Classes="nav-item" Command="{Binding NavigateSettingsCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Image Source="/Assets/PlaceholderIcon.png" Width="16" Height="16"/>
+                        <TextBlock Text="Settings"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <!-- Add game -->
+            <StackPanel Grid.Row="2" Margin="8,4">
+                <Button Content="+ Add game..." Command="{Binding AddGameCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                <TextBox Margin="0,6,0,0" Watermark="Search library" IsEnabled="False"
+                         ToolTip.Tip="Library search is planned for a future update."/>
+            </StackPanel>
+
+            <!-- Library -->
+            <DockPanel Grid.Row="3" Margin="12,10,12,4">
+                <TextBlock DockPanel.Dock="Top" Text="LIBRARY" FontSize="10" FontWeight="Bold" Opacity="0.6" Margin="0,0,0,4"/>
+            </DockPanel>
+            <ListBox Grid.Row="4" Margin="4,0"
+                     ItemsSource="{Binding Library}"
+                     SelectedItem="{Binding SelectedLibraryEntry, Mode=TwoWay}">
+                <ListBox.Styles>
+                    <Style Selector="ListBoxItem">
+                        <Setter Property="Padding" Value="6,4"/>
+                    </Style>
+                </ListBox.Styles>
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="models:GameEntry">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Grid Width="16" Height="16">
+                                <Image Source="/Assets/PlaceholderIcon.png" Width="16" Height="16"
+                                       IsVisible="{Binding IconPath, Converter={x:Static conv:StringConverters.IsNullOrEmpty}}"/>
+                                <Image Source="{Binding IconPath, Converter={StaticResource PathToBitmapConverter}}" Width="16" Height="16"
+                                       IsVisible="{Binding IconPath, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
+                            </Grid>
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- Footer -->
+            <Border Grid.Row="5" BorderThickness="0,1,0,0" BorderBrush="#D8D3C2" Padding="10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="11" Opacity="0.7"
+                               Text="{Binding ProgramVersion, StringFormat='Reflict · {0}'}"/>
+                    <Button Grid.Column="1" Content="Credits" Command="{Binding NavigateCreditsCommand}"/>
+                </Grid>
+            </Border>
+        </Grid>
+        </Border>
+
+        <!-- ===== Content ===== -->
+        <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" Margin="20"/>
+    </Grid>
 </Window>

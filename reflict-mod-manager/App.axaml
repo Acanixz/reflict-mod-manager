@@ -12,6 +12,7 @@
 
     <Application.Styles>
         <LunaTheme />
+        <StyleInclude Source="avares://reflict-mod-manager/Styles/MainStyles.axaml" />
     </Application.Styles>
 
     <Application.Resources>

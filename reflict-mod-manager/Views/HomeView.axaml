@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:reflict_mod_manager.ViewModels"
+             xmlns:conv="using:Avalonia.Data.Converters"
+             mc:Ignorable="d" d:DesignWidth="750" d:DesignHeight="550"
+             x:Class="reflict_mod_manager.Views.HomeView"
+             x:DataType="vm:HomeViewModel">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- ===== Empty library: onboarding ===== -->
+        <StackPanel Grid.Row="0" Grid.RowSpan="2" IsVisible="{Binding !HasGames}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" MaxWidth="560">
+            <TextBlock Text="Welcome!" Classes="title" HorizontalAlignment="Center"/>
+            <TextBlock Text="Follow these three steps to get started:"
+                       Classes="subtitle" TextWrapping="Wrap" TextAlignment="Center"/>
+
+            <Grid ColumnDefinitions="*,*,*" Margin="0,10">
+                <Border Grid.Column="0" Margin="4" Padding="12" BorderThickness="1" BorderBrush="#C9C3AE" CornerRadius="4">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="1 - Add a game" FontWeight="Bold"/>
+                        <TextBlock Text="Choose the folder the game is installed in, then pick the executable."
+                                   TextWrapping="Wrap" FontSize="11" Opacity="0.8"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Margin="4" Padding="12" BorderThickness="1" BorderBrush="#C9C3AE" CornerRadius="4">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="2 - Pick a profile" FontWeight="Bold"/>
+                        <TextBlock Text="Create your default profile, then add more as needed.
+                                (Note: multi-profile support isn't available yet)"
+                                   TextWrapping="Wrap" FontSize="11" Opacity="0.8"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Margin="4" Padding="12" BorderThickness="1" BorderBrush="#C9C3AE" CornerRadius="4">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="3 - Enable mods" FontWeight="Bold"/>
+                        <TextBlock Text="Add mods manually or import ZIP files. 
+                                (Note: this step isn't available yet)"
+                                   TextWrapping="Wrap" FontSize="11" Opacity="0.8"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
+                <Button Content="Scan my drives (coming soon)" IsEnabled="False" ToolTip.Tip="Coming in a future update."/>
+                <Button Content="Add game manually" Command="{Binding AddGameCommand}"/>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- ===== Library has games: welcome back ===== -->
+        <StackPanel Grid.Row="0" IsVisible="{Binding HasGames}" Spacing="16">
+            <StackPanel>
+                <TextBlock Text="Welcome back" Classes="title"/>
+                <TextBlock Text="Pick up where you left off" Classes="subtitle"/>
+            </StackPanel>
+
+            <Border BorderThickness="1" BorderBrush="#C9C3AE" CornerRadius="4" Padding="14" IsVisible="{Binding ContinueGame, Converter={x:Static conv:ObjectConverters.IsNotNull}}">
+                <Grid ColumnDefinitions="220,*">
+                    <Border Grid.Column="0" Background="#2B2F3A" CornerRadius="3" Height="120" ClipToBounds="True">
+                        <Grid>
+                            <Image Source="{Binding ContinueGame.ThumbnailPath, Converter={StaticResource PathToBitmapConverter}}" Stretch="UniformToFill"/>
+                            <TextBlock Text="GAME THUMBNAIL" Foreground="White" Opacity="0.5" FontSize="10"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       IsVisible="{Binding ContinueGame.ThumbnailPath, Converter={x:Static conv:StringConverters.IsNullOrEmpty}}"/>
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="6">
+                        <TextBlock Text="CONTINUE" FontSize="10" FontWeight="Bold" Opacity="0.6"/>
+                        <TextBlock Text="{Binding ContinueGame.Name}" FontSize="18" FontWeight="Bold"/>
+                        <Button Content="Open" Command="{Binding ContinuePlayingCommand}" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </StackPanel>
+
+        <Border Grid.Row="1" IsVisible="{Binding HasGames}" VerticalAlignment="Bottom" BorderThickness="1" BorderBrush="#C9C3AE" CornerRadius="4" Padding="14" Margin="0,16,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="i" FontWeight="Bold" Foreground="#B8860B" FontSize="20"/>
+                <StackPanel Spacing="2">
+                    <TextBlock Text="Tip of the day" FontWeight="Bold"/>
+                    <TextBlock Text="Work in progress.."
+                               TextWrapping="Wrap" FontSize="11" Opacity="0.8" MaxWidth="480"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>
