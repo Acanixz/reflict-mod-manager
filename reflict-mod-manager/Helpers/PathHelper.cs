@@ -1,0 +1,57 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace reflict_mod_manager.Helpers
+{
+    /// <summary>
+    /// Utility methods for working with file and directory paths.
+    /// </summary>
+    public static class PathHelper
+    {
+        /// <summary>Checks whether <paramref name="filePath"/> lives inside <paramref name="directoryPath"/>.</summary>
+        public static bool IsPathInsideDirectory(string filePath, string directoryPath)
+        {
+            if (string.IsNullOrWhiteSpace(filePath) || string.IsNullOrWhiteSpace(directoryPath))
+                return false;
+
+            var normalizedDir = Path.GetFullPath(directoryPath)
+                .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var normalizedFile = Path.GetFullPath(filePath);
+
+            return normalizedFile.StartsWith(normalizedDir, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Checks whether two paths point at the same location, ignoring case and trailing separators.</summary>
+        public static bool PathsAreEqual(string pathA, string pathB)
+        {
+            var normA = Path.GetFullPath(pathA).TrimEnd(Path.DirectorySeparatorChar);
+            var normB = Path.GetFullPath(pathB).TrimEnd(Path.DirectorySeparatorChar);
+            return string.Equals(normA, normB, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Resolves an asset path stored in a manifest (relative to the folder containing that
+        /// manifest) into an absolute path. Leaves already-rooted paths and empty values untouched.
+        /// </summary>
+        public static string ResolveAssetPath(string assetPath, string baseFolderPath)
+        {
+            if (string.IsNullOrWhiteSpace(assetPath) || Path.IsPathRooted(assetPath))
+                return assetPath;
+
+            return Path.Combine(baseFolderPath, assetPath);
+        }
+
+        /// <summary>Replaces characters that are illegal in file/directory names with an underscore.</summary>
+        public static string SanitizeFileName(string name)
+        {
+            var invalidChars = Path.GetInvalidFileNameChars();
+            var sanitized = new StringBuilder(name.Length);
+            foreach (var c in name)
+                sanitized.Append(invalidChars.Contains(c) ? '_' : c);
+
+            return sanitized.ToString().Trim();
+        }
+    }
+}

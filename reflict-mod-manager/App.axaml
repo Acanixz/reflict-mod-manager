@@ -2,14 +2,22 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="reflict_mod_manager.App"
              xmlns:local="using:reflict_mod_manager"
+             xmlns:converters="using:reflict_mod_manager.Converters"
              RequestedThemeVariant="Default">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
     <Application.DataTemplates>
         <local:ViewLocator/>
     </Application.DataTemplates>
-  
+
     <Application.Styles>
         <LunaTheme />
     </Application.Styles>
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <converters:PathToBitmapConverter x:Key="PathToBitmapConverter" />
+            <converters:StringToTailCaretIndexConverter x:Key="StringToTailCaretIndexConverter" />
+        </ResourceDictionary>
+    </Application.Resources>
 </Application>
