@@ -5,9 +5,11 @@ using System.Threading.Tasks;
 namespace reflict_mod_manager.Services
 {
     /// <summary>
-    /// Creates and manages profiles
-    /// NOTE: Not implemented yet (per-profile compilation is planned for TCC III);
-    /// this contract exists so the presentation layer can already be designed against it.
+    /// Creates and manages profiles.
+    /// NOTE: Not implemented yet. <see cref="CompileProfileAsync"/> (single-profile compilation,
+    /// against the auto-created "Vanilla" profile) is scoped for TCC II; creating/switching between
+    /// multiple profiles is TCC III. This contract exists so the presentation layer can already be
+    /// designed against it.
     /// </summary>
     public interface IProfileService
     {
