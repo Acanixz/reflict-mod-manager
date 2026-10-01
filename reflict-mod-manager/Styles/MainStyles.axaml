@@ -1,0 +1,59 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- TEXT -->
+    <Style Selector="TextBlock.title">
+        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+
+    <Style Selector="TextBlock.subtitle">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Opacity" Value="0.7" />
+    </Style>
+
+    <Style Selector="TextBlock.section-title">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="TextBlock.text-center">
+        <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+
+    <!-- IMAGE -->
+    <Style Selector="Image.program-logo">
+        <Setter Property="Source" Value="avares://reflict-mod-manager/Assets/Icon.png" />
+    </Style>
+
+    <Style Selector="Image.program-thumbnail">
+        <Setter Property="Source" Value="avares://reflict-mod-manager/Assets/CreditsThumbnail.png" />
+    </Style>
+
+    <Style Selector="Image.fill-uniform">
+        <Setter Property="Stretch" Value="UniformToFill" />
+    </Style>
+
+    <!-- ALIGNMENT -->
+    <Style Selector="TextBlock.hor-center, Image.hor-center, Button.hor-center, StackPanel.hor-center, ListBox.hor-center, TextBox.hor-center">
+        <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="TextBlock.ver-top, Image.ver-top, Button.ver-top, StackPanel.ver-top, ListBox.ver-top, TextBox.ver-top">
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+
+    <Style Selector="TextBlock.ver-bot, Image.ver-bot, Button.ver-bot, StackPanel.ver-bot, ListBox.ver-bot, TextBox.ver-bot">
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+    </Style>
+
+    <!-- SIDEBAR NAV BUTTONS -->
+    <Style Selector="Button.nav-item">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="Padding" Value="8,6" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+</Styles>
