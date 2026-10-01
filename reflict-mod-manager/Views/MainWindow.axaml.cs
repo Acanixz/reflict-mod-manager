@@ -1,9 +1,9 @@
 using Avalonia.Controls;
-using Classic.Avalonia.Theme;
+using Luna.Avalonia;
 
 namespace reflict_mod_manager.Views
 {
-    public partial class MainWindow : ClassicWindow
+    public partial class MainWindow : Window
     {
         public MainWindow()
         {
