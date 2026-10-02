@@ -14,12 +14,11 @@ namespace reflict_mod_manager.Services
 
         public static string GamesFolderPath => Path.Combine(RootPath, "Games");
 
-        public static string ProfilesFolderPath => Path.Combine(RootPath, "Profiles");
+        public static string GetProfilesFolderPath(string gameFolderPath) => Path.Combine(gameFolderPath, "Profiles");
 
         public static void EnsureDirectoriesExist()
         {
             Directory.CreateDirectory(GamesFolderPath);
-            Directory.CreateDirectory(ProfilesFolderPath);
         }
     }
 }
