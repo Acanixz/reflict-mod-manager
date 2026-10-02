@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:reflict_mod_manager.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="750" d:DesignHeight="550"
+             x:Class="reflict_mod_manager.Views.CreditsView"
+             x:DataType="vm:CreditsViewModel">
+
+    <Grid>
+        <!-- Background Image -->
+        <Image Classes="program-thumbnail fill-uniform" Opacity=".4"/>
+
+        <!-- Program About -->
+        <StackPanel Classes="ver-top hor-center" Margin="0,30,0,0" Spacing="4">
+            <TextBlock Classes="title text-center" Text="Credits"/>
+            <TextBlock Classes="text-center" Text="Reflict Mod Manager"/>
+            <TextBlock Classes="text-center" Text="Capstone Project - UNIVALI"/>
+            <TextBlock Classes="text-center">
+                <Run Text="Version"/>
+                <Run Text="{Binding ProgramVersion}"/>
+            </TextBlock>
+
+            <!-- Contributors List -->
+            <TextBlock Classes="title text-center" Margin="0,20,0,0" Text="Contributors"/>
+            <ScrollViewer Height="150" Margin="0,0,0,30">
+                <ItemsControl ItemsSource="{Binding Contributors}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock Classes="text-center" Text="{Binding}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </StackPanel>
+    </Grid>
+</UserControl>

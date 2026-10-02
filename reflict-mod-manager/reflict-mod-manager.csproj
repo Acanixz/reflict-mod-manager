@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <EmbeddedResource Include="CREDITS.md" LogicalName="CREDITS.md" />
   </ItemGroup>
 
   <ItemGroup>
