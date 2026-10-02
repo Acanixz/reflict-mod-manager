@@ -43,6 +43,9 @@ namespace reflict_mod_manager.ViewModels
         [ObservableProperty]
         public partial string? RemoveGameError { get; set; }
 
+        // TODO: removing a game unlinks it from the mod manager. Once compilation/PATH
+        // linking exist, this must also call IPathMappingService.DetachAsync
+        // (and drop any compiled GameInstallation hard links) before deleting Reflict's own copy.
         [RelayCommand]
         private void RemoveGame()
         {
