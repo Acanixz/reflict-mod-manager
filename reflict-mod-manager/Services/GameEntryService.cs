@@ -37,7 +37,7 @@ namespace reflict_mod_manager.Services
                 ExcludedFolders = input.ExcludedFolders.ToList()
             };
 
-            // Every registered game automatically gets a "Vanilla" profile (zero mods, theoretical).
+            // TODO: Implement setup screen to capture game's initial state into the Vanilla profile.
             entry.Profiles.Add(new Profile
             {
                 ProfileName = VanillaProfileName,

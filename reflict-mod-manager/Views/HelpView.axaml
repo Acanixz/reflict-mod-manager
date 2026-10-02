@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:reflict_mod_manager.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="750" d:DesignHeight="550"
+             x:Class="reflict_mod_manager.Views.HelpView"
+             x:DataType="vm:HelpViewModel">
+
+    <Grid RowDefinitions="Auto,Auto,*">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="Help" Classes="title"/>
+                <TextBlock Text="Check frequent questions and issues." Classes="subtitle"/>
+            </StackPanel>
+            <TextBox Grid.Column="1" Width="200" VerticalAlignment="Bottom" Watermark="Search help" Text="{Binding SearchText}"/>
+        </Grid>
+
+        <Border Grid.Row="2" Margin="0,16,0,0">
+            <ScrollViewer>
+                <ItemsControl ItemsSource="{Binding Topics}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:HelpTopic">
+                            <Expander Header="{Binding Question}" Margin="0,0,0,6">
+                                <TextBlock Text="{Binding Answer}" TextWrapping="Wrap" Margin="4,8" MaxWidth="640" HorizontalAlignment="Left"/>
+                            </Expander>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>
