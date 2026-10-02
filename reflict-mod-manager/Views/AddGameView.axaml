@@ -1,0 +1,143 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:reflict_mod_manager.ViewModels"
+             xmlns:models="using:reflict_mod_manager.Models"
+             xmlns:luna="clr-namespace:Luna.Avalonia.Controls;assembly=Luna.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
+             x:Class="reflict_mod_manager.Views.AddGameView"
+             x:DataType="vm:AddGameViewModel">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="Add game" Classes="title"/>
+            <TextBlock Text="Add a new game and set it up for modding." Classes="subtitle"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" Margin="0,16">
+            <Grid ColumnDefinitions="*,*">
+
+                <!-- ===== Left column ===== -->
+                <StackPanel Grid.Column="0" Spacing="12" Margin="0,0,12,0">
+                    <luna:GroupBox Header="1 — Identify your game">
+                        <StackPanel Margin="0,4,0,0">
+                            <TextBlock Text="Name" Margin="0,2,0,2"/>
+                            <TextBox Text="{Binding Name}" Watermark="e.g. Deus Ex"/>
+
+                            <Grid ColumnDefinitions="*,*" Margin="0,10,0,0">
+                                <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                    <TextBlock Text="Thumbnail"/>
+                                    <Button Command="{Binding BrowseThumbnailCommand}" HorizontalAlignment="Stretch" Height="90" Margin="0,2,0,0">
+                                        <Grid>
+                                            <Image Source="{Binding ThumbnailPath, Converter={StaticResource PathToBitmapConverter}}" Stretch="Uniform"/>
+                                            <TextBlock Text="Browse..." HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Button>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                    <TextBlock Text="Icon"/>
+                                    <Button Command="{Binding BrowseIconCommand}" HorizontalAlignment="Stretch" Height="90" Margin="0,2,0,0">
+                                        <Grid>
+                                            <Image Source="{Binding IconPath, Converter={StaticResource PathToBitmapConverter}}" Stretch="Uniform"/>
+                                            <TextBlock Text="Browse..." HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </luna:GroupBox>
+
+                    <luna:GroupBox Header="2 — Find your game">
+                        <StackPanel Margin="0,4,0,0">
+                            <TextBlock Text="Game installation folder" Margin="0,2,0,2"/>
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Button Grid.Column="0" Content="Browse..." Command="{Binding BrowseInstallPathCommand}"/>
+                                <TextBox Grid.Column="1" Margin="8,0,0,0" IsReadOnly="True" Text="{Binding InstallationPath}"
+                                         CaretIndex="{Binding InstallationPath, Converter={StaticResource StringToTailCaretIndexConverter}}"
+                                         Watermark="Folder not set" ToolTip.Tip="{Binding InstallationPath}"/>
+                            </Grid>
+
+                            <TextBlock Text="Executable" Margin="0,10,0,2"/>
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Button Grid.Column="0" Content="Browse..." Command="{Binding BrowseExecutablePathCommand}"/>
+                                <TextBox Grid.Column="1" Margin="8,0,0,0" IsReadOnly="True" Text="{Binding ExecutablePathDisplay}"
+                                         CaretIndex="{Binding ExecutablePathDisplay, Converter={StaticResource StringToTailCaretIndexConverter}}"
+                                         Watermark="Choose the folder first" ToolTip.Tip="{Binding ExecutablePath}"/>
+                            </Grid>
+                            <TextBlock Text="Pick the game's .exe from inside the installation folder." FontSize="11" Opacity="0.7" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </luna:GroupBox>
+                </StackPanel>
+
+                <!-- ===== Right column: advanced ===== -->
+                <luna:GroupBox Grid.Column="1" Header="3 — Advanced (optional)" Margin="12,0,0,0" VerticalAlignment="Top">
+                    <StackPanel Margin="0,4,0,0" Spacing="12">
+                        <StackPanel>
+                            <TextBlock Text="Custom PATHs" FontWeight="Bold"/>
+                            <TextBlock Text="Folders outside the game that it writes to (saves, configs). Each profile gets its own private copy."
+                                       FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,4"/>
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                                <TextBox Grid.Row="0" Grid.Column="0" Text="{Binding CustomPathName}" Watermark="Variable name" Margin="0,0,6,0"/>
+                                <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" Margin="0,4,6,0">
+                                    <TextBox Width="200" IsReadOnly="True" Text="{Binding CustomPathValue}" Watermark="Path not set"
+                                             CaretIndex="{Binding CustomPathValue, Converter={StaticResource StringToTailCaretIndexConverter}}"
+                                             ToolTip.Tip="{Binding CustomPathValue}"/>
+                                </StackPanel>
+                                <Button Grid.Row="1" Grid.Column="1" Content="Browse..." Command="{Binding BrowseCustomPathCommand}" Margin="0,4,0,0"/>
+                            </Grid>
+                            <Button Content="Add" Command="{Binding AddCustomPathCommand}" Margin="0,6,0,0"/>
+                            <ListBox Height="72" Margin="0,4,0,0" ItemsSource="{Binding CustomPaths}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="models:CustomPathEntry">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="{Binding VariableName}" FontWeight="Bold"/>
+                                                <TextBlock Text="{Binding Path}" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Remove"
+                                                    Command="{Binding $parent[ListBox].((vm:AddGameViewModel)DataContext).RemoveCustomPathCommand}"
+                                                    CommandParameter="{Binding}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+
+                        <StackPanel>
+                            <TextBlock Text="Excluded folders" FontWeight="Bold"/>
+                            <TextBlock Text="Folders inside the game that shouldn't be linked into any profile during compilation."
+                                       FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,2,0,4"/>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBox Grid.Column="0" IsReadOnly="True" Text="{Binding ExcludedFolderPath}" Watermark="Folder not set" Margin="0,0,6,0"
+                                         CaretIndex="{Binding ExcludedFolderPath, Converter={StaticResource StringToTailCaretIndexConverter}}"
+                                         ToolTip.Tip="{Binding ExcludedFolderPath}"/>
+                                <Button Grid.Column="1" Content="Browse..." Command="{Binding BrowseExcludedFolderCommand}"/>
+                            </Grid>
+                            <Button Content="Add" Command="{Binding AddExcludedFolderCommand}" Margin="0,6,0,0"/>
+                            <ListBox Height="72" Margin="0,4,0,0" ItemsSource="{Binding ExcludedFolders}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="models:ExcludedFolderEntry">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Grid.Column="0" Text="{Binding FolderName}" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FullPath}"/>
+                                            <Button Grid.Column="1" Content="Remove"
+                                                    Command="{Binding $parent[ListBox].((vm:AddGameViewModel)DataContext).RemoveExcludedFolderCommand}"
+                                                    CommandParameter="{Binding}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </StackPanel>
+                </luna:GroupBox>
+            </Grid>
+        </ScrollViewer>
+
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto">
+            <TextBlock Grid.Column="0" Text="{Binding ValidationMessage}" VerticalAlignment="Center" FontSize="11" Opacity="0.7"/>
+            <Button Grid.Column="1" Content="Cancel" Command="{Binding CancelCommand}"/>
+            <Button Grid.Column="2" Content="Save" Command="{Binding SaveGameCommand}" Margin="8,0,0,0"/>
+        </Grid>
+    </Grid>
+</UserControl>
