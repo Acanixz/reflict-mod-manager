@@ -4,14 +4,15 @@ using System.Collections.Generic;
 namespace reflict_mod_manager.Models
 {
     /// <summary>
-    /// An installation profile for a game: a mod load order plus a set of external PATH mappings,
-    /// compiled into Profiles/{PROFILE_NAME}/GameInstallation/ via hard links.
-    /// Every game gets a "Vanilla" profile when it's registered for the first time.
+    /// An installation profile for one <see cref="GameInstance"/>: a mod load order plus a set of
+    /// external PATH mappings, compiled into Instances/{InstanceId}/Profiles/{PROFILE_NAME}/
+    /// GameInstallation/ via hard links. Every instance gets its own "Vanilla" profile when it's
+    /// registered for the first time.
     /// </summary>
     public class Profile
     {
         public string ProfileName { get; set; } = "";
-        public string GameId { get; set; } = "";
+        public string InstanceId { get; set; } = "";
 
         /// <summary>First is most prioritary in the list, last is least prioritary.</summary>
         public List<ModReference> ModLoadOrder { get; set; } = new();

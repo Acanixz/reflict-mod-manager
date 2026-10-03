@@ -11,6 +11,13 @@ namespace reflict_mod_manager.Models
         public string Name { get; set; } = "";
         public string IconPath { get; set; } = "";
         public string ThumbnailPath { get; set; } = "";
+
+        /// <summary>
+        /// Optional label for the first installation this creates (e.g. "Steam").
+        /// Usually left blank until a second installation is added.
+        /// </summary>
+        public string Label { get; set; } = "";
+
         public string InstallationPath { get; set; } = "";
         public string ExecutablePath { get; set; } = "";
         public List<CustomPathEntry> CustomPaths { get; set; } = new();
