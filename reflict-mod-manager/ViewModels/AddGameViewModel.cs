@@ -40,6 +40,25 @@ namespace reflict_mod_manager.ViewModels
             _gameViewModelFactory = gameViewModelFactory;
         }
 
+        // ---- Mode: brand new game, or another installation of an existing one ----
+        // Set right after construction (before navigating here), never changes afterwards.
+        // see GameViewModel.AddInstallation for the "another installation" entry point.
+        public GameEntry? ExistingGame { get; set; }
+
+        // Is this adding an instance to an existing game? (opposite of IsNewGame)
+        public bool IsAddingInstance => ExistingGame is not null;
+
+        // Is this creating a brand new game entry? (opposite of IsAddingInstance)
+        public bool IsNewGame => ExistingGame is null;
+
+        public string HeaderTitle => IsAddingInstance ? $"Add installation - {ExistingGame!.Name}" : "Add game";
+        public string HeaderSubtitle => IsAddingInstance
+            ? "Register another copy of this game (Steam, GOG, a different disc...). It'll share the same mod library."
+            : "Add a new game and set it up for modding.";
+
+        [ObservableProperty]
+        public partial string Label { get; set; } = "";
+
         // ---- Name ----
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(SaveGameCommand))]
@@ -239,25 +258,50 @@ namespace reflict_mod_manager.ViewModels
 
         // ---- Validation / Save / Cancel ----
         public string ValidationMessage =>
-            string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(InstallationPath)
+            IsNewGame && string.IsNullOrWhiteSpace(Name)
                 ? "Name and installation folder are required."
-                : string.IsNullOrWhiteSpace(ExecutablePath)
-                    ? "Pick the game's executable."
-                    : "";
+                : string.IsNullOrWhiteSpace(InstallationPath)
+                    ? "Installation folder is required."
+                    : string.IsNullOrWhiteSpace(ExecutablePath)
+                        ? "Pick the game's executable."
+                        : "";
 
         private bool CanSaveGame() =>
-            !string.IsNullOrWhiteSpace(Name) &&
+            (IsAddingInstance || !string.IsNullOrWhiteSpace(Name)) &&
             !string.IsNullOrWhiteSpace(InstallationPath) &&
             !string.IsNullOrWhiteSpace(ExecutablePath);
 
         [RelayCommand(CanExecute = nameof(CanSaveGame))]
         private async Task SaveGame()
         {
+            if (IsAddingInstance)
+            {
+                var instanceInput = new GameInstanceInput
+                {
+                    Label = Label,
+                    InstallationPath = InstallationPath,
+                    ExecutablePath = ExecutablePath,
+                    CustomPaths = CustomPaths.ToList(),
+                    ExcludedFolders = ExcludedFolders.ToList()
+                };
+
+                var instanceResult = _gameEntryService.AddInstance(ExistingGame!.Id, instanceInput);
+                if (!instanceResult.Success || instanceResult.Value is null)
+                {
+                    await ShowMessage("Couldn't add this installation", instanceResult.ErrorMessage, Icon.Error);
+                    return;
+                }
+
+                _navigation.NavigateTo(_gameViewModelFactory.Create(instanceResult.Value));
+                return;
+            }
+
             var input = new GameEntryInput
             {
                 Name = Name,
                 IconPath = IconPath,
                 ThumbnailPath = ThumbnailPath,
+                Label = Label,
                 InstallationPath = InstallationPath,
                 ExecutablePath = ExecutablePath,
                 CustomPaths = CustomPaths.ToList(),

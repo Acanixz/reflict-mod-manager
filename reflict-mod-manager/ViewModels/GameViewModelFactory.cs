@@ -15,7 +15,8 @@ namespace reflict_mod_manager.ViewModels
     public class GameViewModelFactory(
         IGameEntryService gameEntryService,
         INavigationService navigation,
-        Func<HomeViewModel> createHome) : IGameViewModelFactory
+        Func<HomeViewModel> createHome,
+        Func<AddGameViewModel> createAddGameViewModel) : IGameViewModelFactory
     {
         /// <summary>
         /// Creates a new <see cref="GameViewModel"/> for the specified <see cref="GameEntry"/>.
@@ -23,6 +24,6 @@ namespace reflict_mod_manager.ViewModels
         /// </summary>
         /// <param name="entry"></param>
         /// <returns>a new GameViewModel instance</returns>
-        public GameViewModel Create(GameEntry entry) => new(entry, gameEntryService, navigation, createHome());
+        public GameViewModel Create(GameEntry entry) => new(entry, gameEntryService, navigation, createHome(), createAddGameViewModel);
     }
 }

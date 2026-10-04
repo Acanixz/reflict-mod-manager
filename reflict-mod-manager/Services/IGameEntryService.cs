@@ -8,14 +8,16 @@ namespace reflict_mod_manager.Services
     /// </summary>
     public interface IGameEntryService
     {
-        /// <summary>Builds a new GameEntry from user input, including its "Vanilla" profile.</summary>
+        /// <summary>
+        /// Builds a new catalog GameEntry and its first GameInstance from user input,
+        /// including that instance's "Vanilla" profile.
+        /// </summary>
         GameEntry BuildFromInput(GameEntryInput input);
 
         /// <summary>
-        /// Persists a GameEntry to Games/{GAME_NAME}/GameManifest.json, cloning its icon/thumbnail
-        /// alongside the manifest.
-        /// Fails with <see cref="OperationErrorType.Conflict"/> if 
-        /// a game with the same Id (Name + InstallationPath) is already registered.
+        /// Persists a brand new GameEntry to Games/{CATALOG_FOLDER}/GameManifest.json, cloning its
+        /// icon/thumbnail alongside the manifest. Only ever used for the "new game" flow.
+        /// Adding extra installations of an already-registered game goes through <see cref="AddInstance"/>.
         /// </summary>
         OperationResult Save(GameEntry entry);
 
@@ -23,8 +25,16 @@ namespace reflict_mod_manager.Services
         List<GameEntry> LoadAll();
 
         /// <summary>
-        /// Removes a game from the library. Only deletes Reflict's own copy of its data (manifest +
-        /// imported mods), the original installation at InstallationPath is never touched.
+        /// Registers another physical installation (e.g. a Steam copy vs. a CD copy) of an
+        /// already-catalogued game, so it shares that catalog entry's Mods/ library instead of
+        /// fragmenting into an unrelated registration. Returns the updated GameEntry on success.
+        /// </summary>
+        OperationResult<GameEntry> AddInstance(string gameId, GameInstanceInput input);
+
+        /// <summary>
+        /// Removes a game from the library.
+        /// Every registered installation, their profiles, and the shared Mods/ library.
+        /// This returns the game back to a state before Reflict registered it.
         /// </summary>
         OperationResult RemoveGame(string gameId);
     }

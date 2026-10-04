@@ -23,39 +23,31 @@ namespace reflict_mod_manager.Services
 
         public GameEntry BuildFromInput(GameEntryInput input)
         {
-            var id = GameEntry.GenerateId(input.Name, input.InstallationPath);
+            var gameId = NewId();
+
+            var instance = BuildInstance(gameId, new GameInstanceInput
+            {
+                Label = input.Label,
+                InstallationPath = input.InstallationPath,
+                ExecutablePath = input.ExecutablePath,
+                CustomPaths = input.CustomPaths,
+                ExcludedFolders = input.ExcludedFolders
+            });
 
             var entry = new GameEntry
             {
-                Id = id,
+                Id = gameId,
                 Name = input.Name,
                 IconPath = input.IconPath,
-                ThumbnailPath = input.ThumbnailPath,
-                InstallationPath = input.InstallationPath,
-                ExecutablePath = input.ExecutablePath,
-                CustomPaths = input.CustomPaths.ToList(),
-                ExcludedFolders = input.ExcludedFolders.ToList()
+                ThumbnailPath = input.ThumbnailPath
             };
-
-            // TODO: Implement setup screen to capture game's initial state into the Vanilla profile.
-            entry.Profiles.Add(new Profile
-            {
-                ProfileName = VanillaProfileName,
-                GameId = id,
-                Status = ProfileStatus.Draft
-            });
+            entry.Instances.Add(instance);
 
             return entry;
         }
 
         public OperationResult Save(GameEntry entry)
         {
-            if (FindManifestPathById(entry.Id) is { } existingManifestPath)
-            {
-                return OperationResult.Fail(OperationErrorType.Conflict,
-                    $"A game with the same name and installation path is already registered ({existingManifestPath}).");
-            }
-
             var folderName = PathHelper.SanitizeFileName(entry.Name);
             var gameFolderPath = Path.Combine(AppPaths.GamesFolderPath, folderName);
 
@@ -115,6 +107,30 @@ namespace reflict_mod_manager.Services
             return entries;
         }
 
+        public OperationResult<GameEntry> AddInstance(string gameId, GameInstanceInput input)
+        {
+            var manifestPath = FindManifestPathById(gameId);
+            if (manifestPath is null)
+                return OperationResult<GameEntry>.Fail(OperationErrorType.NotFound, $"No registered game with Id '{gameId}'.");
+
+            var readResult = _manifestSerializer.ReadGameManifest(manifestPath);
+            if (!readResult.Success || readResult.Value is null)
+                return OperationResult<GameEntry>.Fail(readResult.ErrorType, readResult.ErrorMessage);
+
+            var entry = readResult.Value;
+            entry.Instances.Add(BuildInstance(entry.Id, input));
+
+            var writeResult = _manifestSerializer.WriteGameManifest(manifestPath, entry);
+            if (writeResult.Success)
+                logger.LogInformation("Added installation '{Label}' to game '{GameName}' ({GameId})", input.Label, entry.Name, entry.Id);
+            else
+                logger.LogWarning("Failed to add installation to game '{GameName}': {ErrorMessage}", entry.Name, writeResult.ErrorMessage);
+
+            return writeResult.Success
+                ? OperationResult<GameEntry>.Ok(entry)
+                : OperationResult<GameEntry>.Fail(writeResult.ErrorType, writeResult.ErrorMessage);
+        }
+
         public OperationResult RemoveGame(string gameId)
         {
             var manifestPath = FindManifestPathById(gameId);
@@ -125,7 +141,7 @@ namespace reflict_mod_manager.Services
             try
             {
                 Directory.Delete(gameFolderPath, recursive: true);
-                logger.LogInformation("Removed game {GameId} from the library ({GameFolderPath})", gameId, gameFolderPath);
+                logger.LogInformation("Removed game {GameId} and every installation under it from the library ({GameFolderPath})", gameId, gameFolderPath);
                 return OperationResult.Ok();
             }
             catch (IOException ex)
@@ -139,6 +155,42 @@ namespace reflict_mod_manager.Services
                 return OperationResult.Fail(OperationErrorType.PermissionDenied, ex.Message);
             }
         }
+
+        /// <summary>
+        /// Builds a new GameInstance for <paramref name="gameId"/>, including its "Vanilla" profile.
+        /// </summary>
+        // TODO: Implement setup screen to capture the installation's initial state into the Vanilla profile.
+        private static GameInstance BuildInstance(string gameId, GameInstanceInput input)
+        {
+            var instanceId = NewId();
+
+            var instance = new GameInstance
+            {
+                Id = instanceId,
+                GameId = gameId,
+                Label = input.Label,
+                InstallationPath = input.InstallationPath,
+                ExecutablePath = input.ExecutablePath,
+                CustomPaths = input.CustomPaths.ToList(),
+                ExcludedFolders = input.ExcludedFolders.ToList()
+            };
+
+            instance.Profiles.Add(new Profile
+            {
+                ProfileName = VanillaProfileName,
+                InstanceId = instanceId,
+                Status = ProfileStatus.Draft
+            });
+
+            return instance;
+        }
+
+        /// <summary>
+        /// Generates a random, stable identifier for a GameEntry or GameInstance.
+        /// Previously used a hash from name + installation, but it would be unfeasible
+        /// to confirm if the same installation from another PC is the same installation.
+        /// </summary>
+        private static string NewId() => Guid.NewGuid().ToString("N")[..16];
 
         /// <summary>
         /// Copies an asset directly into the game's folder, used for icons and thumbnails.

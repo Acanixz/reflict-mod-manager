@@ -30,6 +30,21 @@
             <!-- ===== Play ===== -->
             <TabItem Header="Play">
                 <StackPanel Margin="0,16" Spacing="12" MaxWidth="420" HorizontalAlignment="Left">
+                    <StackPanel IsVisible="{Binding HasMultipleInstances}">
+                        <TextBlock Text="Installation"/>
+                        <ComboBox ItemsSource="{Binding Instances}" SelectedItem="{Binding SelectedInstance}" HorizontalAlignment="Stretch" Margin="0,4,0,0">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate DataType="models:GameInstance">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Label}" FontWeight="Bold"
+                                                   IsVisible="{Binding Label, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
+                                        <TextBlock Text="{Binding InstallationPath}" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
                     <StackPanel>
                         <TextBlock Text="Profile"/>
                         <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" HorizontalAlignment="Stretch" Margin="0,4,0,0">
@@ -102,12 +117,12 @@
 
                         <StackPanel>
                             <TextBlock Text="Custom PATHs" Classes="section-title"/>
-                            <ItemsControl ItemsSource="{Binding Entry.CustomPaths}" Margin="0,6,0,0">
+                            <ItemsControl ItemsSource="{Binding SelectedInstance.CustomPaths}" Margin="0,6,0,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="models:CustomPathEntry">
                                         <TextBlock Margin="0,2">
                                             <Run Text="{Binding VariableName}" FontWeight="Bold"/>
-                                            <Run Text=" — "/>
+                                            <Run Text=" - "/>
                                             <Run Text="{Binding Path}"/>
                                         </TextBlock>
                                     </DataTemplate>
@@ -115,11 +130,28 @@
                             </ItemsControl>
                         </StackPanel>
 
+                        <StackPanel>
+                            <TextBlock Text="Installations" Classes="section-title"/>
+                            <ItemsControl ItemsSource="{Binding Instances}" Margin="0,6,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="models:GameInstance">
+                                        <StackPanel Margin="0,2" Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Label}" FontWeight="Bold"
+                                                       IsVisible="{Binding Label, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
+                                            <TextBlock Text=" - " IsVisible="{Binding Label, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
+                                            <TextBlock Text="{Binding InstallationPath}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="Add another installation..." Command="{Binding AddInstallationCommand}" Margin="0,8,0,0" HorizontalAlignment="Left"/>
+                        </StackPanel>
+
                         <Border BorderThickness="1" BorderBrush="#E0A0A0" Background="#FBEFEF" CornerRadius="4" Padding="14">
                             <StackPanel Spacing="8">
                                 <TextBlock Text="Remove from library" FontWeight="Bold"/>
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.85"
-                                           Text="Puts the real folders back and removes Reflict's shortcuts, in one step. All profiles and mods configured here are lost — this can't be undone."/>
+                                           Text="Puts the real folders back and removes Reflict's shortcuts, in one step. All installations, profiles, and mods configured here are lost — this can't be undone."/>
                                 <Button Content="Remove from library" Command="{Binding RemoveGameCommand}" HorizontalAlignment="Left"/>
                                 <TextBlock Text="{Binding RemoveGameError}" Foreground="DarkRed" TextWrapping="Wrap"
                                            IsVisible="{Binding RemoveGameError, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
