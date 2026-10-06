@@ -7,9 +7,12 @@ namespace reflict_mod_manager.Models
     {
         public List<ConflictReport> Conflicts { get; init; } = new();
 
-        public static CompilationResult Ok(List<ConflictReport> conflicts) => new()
+        public string GameInstallationPath { get; init; } = "";
+
+        public static CompilationResult Ok(string gameInstallationPath, List<ConflictReport> conflicts) => new()
         {
             Success = true,
+            GameInstallationPath = gameInstallationPath,
             Conflicts = conflicts
         };
 

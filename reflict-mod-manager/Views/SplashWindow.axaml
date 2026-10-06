@@ -1,0 +1,84 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:reflict_mod_manager.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="720" d:DesignHeight="410"
+        x:Class="reflict_mod_manager.Views.SplashWindow"
+        x:DataType="vm:SplashViewModel"
+        Width="720" Height="410"
+        CanResize="False"
+        SystemDecorations="None"
+        WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="True"
+        Icon="/Assets/Icon.ico"
+        Title="Reflict">
+
+    <Grid RowDefinitions="*,Auto">
+
+        <Grid Grid.Row="0">
+            <Grid.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                    <GradientStop Color="#0B1130" Offset="0"/>
+                    <GradientStop Color="#1B2558" Offset="1"/>
+                </LinearGradientBrush>
+            </Grid.Background>
+
+            <Image Source="/Assets/Icon.png" Width="220" Height="220"
+                   RenderOptions.BitmapInterpolationMode="None"
+                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,70,0"/>
+
+            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Margin="52,0,0,0" Spacing="4">
+                <TextBlock Text="Reflict" Foreground="White" FontSize="42" FontWeight="Bold"/>
+                <Border Height="4" Width="190" HorizontalAlignment="Left" Margin="0,2,0,8">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                            <GradientStop Color="#22D3EE" Offset="0"/>
+                            <GradientStop Color="#C026D3" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <TextBlock Text="MOD MANAGER FOR PHYSICAL MEDIA" Foreground="#A8B2D1" FontSize="12" LetterSpacing="1.5"/>
+            </StackPanel>
+
+            <StackPanel VerticalAlignment="Bottom" Margin="52,0,0,18" Spacing="2" IsVisible="{Binding !NeedsAdminConsent}">
+                <TextBlock Text="© 2026 Acanixz. Free and open-source software under the Mozilla Public License 2.0."
+                           Foreground="#7883A8" FontSize="11"/>
+                <TextBlock Text="Provided &quot;AS IS&quot;, without warranty of any kind. Source code available to all."
+                           Foreground="#7883A8" FontSize="11"/>
+            </StackPanel>
+
+            <!-- ===== Admin consent explanation, shown before relaunching elevated ===== -->
+            <Border Background="#0B1130" Padding="52" IsVisible="{Binding NeedsAdminConsent}">
+                <StackPanel VerticalAlignment="Center" MaxWidth="600" Spacing="10">
+                    <TextBlock Text="Administrator access needed" Foreground="White" FontSize="22" FontWeight="Bold"/>
+                    <TextBlock Foreground="#C7CEE8" FontSize="12.5" TextWrapping="Wrap"
+                               Text="Reflict links your game's files into its own folder instead of copying them, so mods don't take up extra disk space. But Windows only allows creating these links with administrator access."/>
+                    <Button Command="{Binding OpenHardLinkExplanationCommand}"
+                            Background="Transparent" BorderThickness="0" Padding="0"
+                            MinWidth="0" MinHeight="0" HorizontalAlignment="Left" HorizontalContentAlignment="Left"
+                            Cursor="Hand">
+                        <TextBlock Text="Here's a detailed explanation on how this works (for nerds)"
+                                   Foreground="#8FC1FF" FontSize="11" TextDecorations="Underline"/>
+                    </Button>
+                    <CheckBox Content="Don't show this explanation again" Foreground="White"
+                              IsChecked="{Binding DontShowAdminExplanationAgain}" Margin="0,6,0,0"/>
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
+                        <Button Content="Continue" Command="{Binding GrantAdminAccessCommand}"/>
+                        <Button Content="Exit" Command="{Binding DeclineAdminAccessCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="1" Background="#1E59C7" Padding="14,6">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+                <TextBlock Grid.Column="0" Text="{Binding StatusText}" Foreground="White" VerticalAlignment="Center"/>
+                <ProgressBar Grid.Column="1" Width="230" Height="14" Minimum="0" Maximum="100"
+                             Value="{Binding Progress}" IsIndeterminate="{Binding IsProgressIndeterminate}"
+                             VerticalAlignment="Center" Margin="12,0"/>
+                <TextBlock Grid.Column="2" Text="{Binding ProgramVersion}" Foreground="White" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

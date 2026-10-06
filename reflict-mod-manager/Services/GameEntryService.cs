@@ -156,10 +156,44 @@ namespace reflict_mod_manager.Services
             }
         }
 
+        public string? FindGameFolderPath(string gameId)
+        {
+            var manifestPath = FindManifestPathById(gameId);
+            return manifestPath is null ? null : Path.GetDirectoryName(manifestPath);
+        }
+        
+        public OperationResult UpdateInstance(string gameId, GameInstance instance)
+        {
+            // --- Validate game and instance existence ---
+            var manifestPath = FindManifestPathById(gameId);
+            if (manifestPath is null)
+                return OperationResult.Fail(OperationErrorType.NotFound, $"No registered game with Id '{gameId}'.");
+
+            var readResult = _manifestSerializer.ReadGameManifest(manifestPath);
+            if (!readResult.Success || readResult.Value is null)
+                return OperationResult.Fail(readResult.ErrorType, readResult.ErrorMessage);
+
+            // --- Get entry and find the index of the instance to update ---
+            var entry = readResult.Value;
+            var index = entry.Instances.FindIndex(i => i.Id == instance.Id);
+            if (index < 0)
+                return OperationResult.Fail(OperationErrorType.NotFound, $"Instance '{instance.Id}' isn't registered under game '{gameId}'.");
+            
+            entry.Instances[index] = instance;
+
+            // --- Update entry ---
+            var writeResult = _manifestSerializer.WriteGameManifest(manifestPath, entry);
+            if (writeResult.Success)
+                logger.LogInformation("Updated installation {InstanceId} for game {GameId}", instance.Id, gameId);
+            else
+                logger.LogWarning("Failed to update installation {InstanceId} for game {GameId}: {ErrorMessage}", instance.Id, gameId, writeResult.ErrorMessage);
+
+            return writeResult;
+        }
+
         /// <summary>
         /// Builds a new GameInstance for <paramref name="gameId"/>, including its "Vanilla" profile.
         /// </summary>
-        // TODO: Implement setup screen to capture the installation's initial state into the Vanilla profile.
         private static GameInstance BuildInstance(string gameId, GameInstanceInput input)
         {
             var instanceId = NewId();

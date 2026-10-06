@@ -1,12 +1,20 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using MessageBox.Avalonia.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using MsBox.Avalonia;
+using MsBox.Avalonia.Enums;
 using reflict_mod_manager.Services;
 using reflict_mod_manager.ViewModels;
 using reflict_mod_manager.Views;
 using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Security.Principal;
+using System.Threading.Tasks;
 
 namespace reflict_mod_manager
 {
@@ -23,15 +31,162 @@ namespace reflict_mod_manager
 
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
-                var mainWindow = new MainWindow();
-                desktop.MainWindow = mainWindow;
+                // Prevent shutdown while the splash window is up
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-                var provider = BuildServiceProvider(mainWindow);
-                mainWindow.DataContext = provider.GetRequiredService<MainViewModel>();
+                var splashViewModel = new SplashViewModel();
+                var splash = new SplashWindow { DataContext = splashViewModel };
+                desktop.MainWindow = splash;
+                splash.Show();
+
+                _ = StartupAsync(desktop, splash, splashViewModel);
             }
 
             base.OnFrameworkInitializationCompleted();
         }
+
+        /// <summary>
+        /// Builds the service/ViewModel graph while the splash window is up, then hands off to the
+        /// real MainWindow.
+        /// </summary>
+        private static async Task StartupAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashWindow splash, SplashViewModel splashViewModel)
+        {
+            // --- Permissions check ---
+            splashViewModel.StatusText = "Checking permissions...";
+            splashViewModel.Progress = 10;
+            await Task.Delay(200);
+
+            // Show admin warning if user is unelevated, or debug warning.
+            if (!IsRunningAsAdministrator())
+            {
+                if (!Debugger.IsAttached)
+                {
+                    await HandleMissingAdminPrivilegeAsync(desktop, splashViewModel);
+                    return;
+                }
+
+                await ShowDebuggerNotElevatedWarningAsync();
+            }
+
+            // --- Load Settings ---
+            splashViewModel.StatusText = "Loading settings...";
+            splashViewModel.Progress = 20;
+            await Task.Delay(200);
+
+            var mainWindow = new MainWindow();
+            var provider = BuildServiceProvider(mainWindow);
+
+            // --- Load library ---
+            splashViewModel.StatusText = "Loading games library...";
+            splashViewModel.Progress = 60;
+
+            var mainViewModel = provider.GetRequiredService<MainViewModel>();
+            mainWindow.DataContext = mainViewModel;
+            await Task.Delay(200);
+
+            // --- Ready ---
+            splashViewModel.StatusText = "Ready!";
+            splashViewModel.Progress = 100;
+            await Task.Delay(350);
+
+            desktop.MainWindow = mainWindow;
+            mainWindow.Show();
+            splash.Close();
+
+            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
+        }
+
+        /// <summary>
+        /// Shows the admin consent dialog and relaunches the app elevated if the user grants it.
+        /// </summary>
+        private static async Task HandleMissingAdminPrivilegeAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashViewModel splashViewModel)
+        {
+            var settingsService = new SettingsService();
+            var settings = settingsService.Load();
+
+            if (!settings.SkipAdminElevationExplanation)
+            {
+                splashViewModel.StatusText = "Waiting for administrator access...";
+                splashViewModel.IsProgressIndeterminate = true;
+
+                var consentGranted = new TaskCompletionSource<bool>();
+                void OnGranted() => consentGranted.TrySetResult(true);
+                void OnDeclined() => consentGranted.TrySetResult(false);
+
+                splashViewModel.AdminAccessGranted += OnGranted;
+                splashViewModel.AdminAccessDeclined += OnDeclined;
+                splashViewModel.NeedsAdminConsent = true;
+
+                var granted = await consentGranted.Task;
+
+                splashViewModel.AdminAccessGranted -= OnGranted;
+                splashViewModel.AdminAccessDeclined -= OnDeclined;
+                splashViewModel.NeedsAdminConsent = false;
+                splashViewModel.IsProgressIndeterminate = false;
+
+                if (!granted)
+                {
+                    desktop.Shutdown();
+                    return;
+                }
+
+                if (splashViewModel.DontShowAdminExplanationAgain)
+                {
+                    settings.SkipAdminElevationExplanation = true;
+                    settingsService.Save(settings);
+                }
+            }
+
+            splashViewModel.StatusText = "Requesting administrator access...";
+
+            if (!TryRelaunchElevated())
+            {
+                // The user declined the native UAC prompt itself (or it couldn't be shown at all).
+                splashViewModel.StatusText = "Administrator access is required to continue. Closing...";
+                splashViewModel.Progress = 0;
+                await Task.Delay(3000);
+            }
+
+            desktop.Shutdown();
+        }
+
+        /// <summary>Relaunches the current executable elevated. Always exits the caller afterwards.</summary>
+        private static bool TryRelaunchElevated()
+        {
+            try
+            {
+                var exePath = Process.GetCurrentProcess().MainModule!.FileName!;
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = exePath,
+                    UseShellExecute = true,
+                    Verb = "runas"
+                });
+                return true;
+            }
+            catch (Win32Exception)
+            {
+                // ERROR_CANCELLED (1223): the user clicked "No" on the UAC prompt.
+                return false;
+            }
+        }
+
+        private static bool IsRunningAsAdministrator()
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        }
+
+        /// <summary>
+        /// Debugging reminder only, a real (non-debugger) launch never reaches this.
+        /// </summary>
+        private static Task ShowDebuggerNotElevatedWarningAsync() =>
+            MessageBoxManager.GetMessageBoxStandard(
+                "Skipping administrator request due to debugger!",
+                "A debugger is attached, compilations will likely fail unless you run the elevated executable (at bin/).",
+                ButtonEnum.Ok,
+                Icon.Warning
+            ).ShowAsync();
 
         /// <summary>
         /// Wires up the domain/service layer and the ViewModels that consume it.
@@ -44,6 +199,9 @@ namespace reflict_mod_manager
             // Services
             services.AddSingleton<IManifestSerializer, JsonManifestSerializer>();
             services.AddSingleton<IGameEntryService, GameEntryService>();
+            services.AddSingleton<ILinkService, LinkService>();
+            services.AddSingleton<IConflictDetectionService, ConflictDetectionService>();
+            services.AddSingleton<ICompilationService, CompilationService>();
             services.AddSingleton<ISettingsService, SettingsService>();
             services.AddSingleton<INavigationService, NavigationService>();
             services.AddSingleton<IFilePickerService>(new FilePickerService(mainWindow));

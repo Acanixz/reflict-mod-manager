@@ -18,6 +18,9 @@ namespace reflict_mod_manager.Models
         public bool ShowSplashScreen { get; set; } = true;
         public bool OpenLastPlayedGame { get; set; } = true;
         public bool ShowTipsOnHomeScreen { get; set; } = true;
+        
+        /// <summary>Skips Reflict's "why does this need administrator" explanation screen on startup.</summary>
+        public bool SkipAdminElevationExplanation { get; set; }
 
         public bool CompileAutomaticallyOnPlay { get; set; } = true;
         public bool MinimizeWhilePlaying { get; set; }

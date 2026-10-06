@@ -37,5 +37,15 @@ namespace reflict_mod_manager.Services
         /// This returns the game back to a state before Reflict registered it.
         /// </summary>
         OperationResult RemoveGame(string gameId);
+
+        /// <summary>Resolves a registered game's on-disk folder (Games/{CATALOG_FOLDER}/) from its Id.</summary>
+        /// <returns>Null if no game with this Id is registered.</returns>
+        string? FindGameFolderPath(string gameId);
+
+        /// <summary>
+        /// Persists changes to an already-registered installation (e.g. a profile's Status/
+        /// LastCompiledAt/Conflicts after <see cref="ICompilationService.CompileAsync"/>).
+        /// </summary>
+        OperationResult UpdateInstance(string gameId, GameInstance instance);
     }
 }

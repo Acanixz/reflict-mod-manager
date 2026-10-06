@@ -3,7 +3,7 @@ using reflict_mod_manager.Models;
 namespace reflict_mod_manager.Services
 {
     /// <summary>
-    /// Wraps hard link / symbolic link creation for the compilation pipeline. Not implemented yet.
+    /// Wraps hard link / symbolic link creation for the compilation pipeline.
     /// Scoped for TCC II alongside <see cref="ICompilationService"/> (single-profile compilation);
     /// profile-switching support is TCC III.
     /// </summary>

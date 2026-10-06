@@ -10,10 +10,14 @@ namespace reflict_mod_manager.ViewModels
     /// .. this is an infinite recursion, so we need a factory to break the cycle.
     /// </summary>
     /// <param name="gameEntryService"></param>
+    /// <param name="compilationService"></param>
+    /// <param name="filePickerService"></param>
     /// <param name="navigation"></param>
     /// <param name="createHome"></param>
     public class GameViewModelFactory(
         IGameEntryService gameEntryService,
+        ICompilationService compilationService,
+        IFilePickerService filePickerService,
         INavigationService navigation,
         Func<HomeViewModel> createHome,
         Func<AddGameViewModel> createAddGameViewModel) : IGameViewModelFactory
@@ -24,6 +28,7 @@ namespace reflict_mod_manager.ViewModels
         /// </summary>
         /// <param name="entry"></param>
         /// <returns>a new GameViewModel instance</returns>
-        public GameViewModel Create(GameEntry entry) => new(entry, gameEntryService, navigation, createHome(), createAddGameViewModel);
+        public GameViewModel Create(GameEntry entry) =>
+            new(entry, gameEntryService, compilationService, filePickerService, navigation, createHome(), createAddGameViewModel);
     }
 }
