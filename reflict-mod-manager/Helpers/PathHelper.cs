@@ -53,5 +53,17 @@ namespace reflict_mod_manager.Helpers
 
             return sanitized.ToString().Trim();
         }
+
+        /// <summary>Recursively copies a directory's contents, including empty subdirectories.</summary>
+        public static void CopyDirectoryRecursive(string sourceDirectoryPath, string destinationDirectoryPath)
+        {
+            Directory.CreateDirectory(destinationDirectoryPath);
+
+            foreach (var subDirectoryPath in Directory.EnumerateDirectories(sourceDirectoryPath, "*", SearchOption.AllDirectories))
+                Directory.CreateDirectory(Path.Combine(destinationDirectoryPath, Path.GetRelativePath(sourceDirectoryPath, subDirectoryPath)));
+
+            foreach (var filePath in Directory.EnumerateFiles(sourceDirectoryPath, "*", SearchOption.AllDirectories))
+                File.Copy(filePath, Path.Combine(destinationDirectoryPath, Path.GetRelativePath(sourceDirectoryPath, filePath)), overwrite: true);
+        }
     }
 }
