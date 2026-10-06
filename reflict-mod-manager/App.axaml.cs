@@ -65,7 +65,8 @@ namespace reflict_mod_manager
                     return;
                 }
 
-                await ShowDebuggerNotElevatedWarningAsync();
+                // Fire-and-forget due to a bug where pressing X deadlocks the app if left awaiting
+                _ = ShowDebuggerNotElevatedWarningAsync();
             }
 
             // --- Load Settings ---

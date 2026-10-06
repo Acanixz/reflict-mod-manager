@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace reflict_mod_manager.Services
@@ -60,6 +61,7 @@ namespace reflict_mod_manager.Services
             var gameInstallationPath = AppPaths.GetGameInstallationFolderPath(profileFolderPath);
 
             // --- Build staging folder first, swap once everything is ready or discard if necessary ---
+            CleanUpOrphanedBuildFolders(profileFolderPath);
             var stagingPath = Path.Combine(profileFolderPath, $"GameInstallation.staging_{Guid.NewGuid():N}");
 
             var linkResult = LinkInstallationFiles(instance, stagingPath);
@@ -69,14 +71,26 @@ namespace reflict_mod_manager.Services
             if (!linkResult.Success)
             {
                 TryDeleteDirectory(stagingPath);
-                return CompilationResult.Fail(linkResult.ErrorType, linkResult.ErrorMessage);
+                return CompilationResult.Fail(linkResult.ErrorType, $"Failed to link installation files, make sure " + 
+                "the game is not running and no other process is accessing its files. Error: {linkResult.ErrorMessage}");
             }
 
             var promoteResult = PromoteStagingDirectory(stagingPath, gameInstallationPath);
             if (!promoteResult.Success)
             {
                 TryDeleteDirectory(stagingPath);
-                return CompilationResult.Fail(promoteResult.ErrorType, promoteResult.ErrorMessage);
+
+                // A denied rename here is almost always another process (the game itself, an
+                // antivirus scan, a cloud-sync client...) transiently holding the folder open -
+                // the retries in PromoteStagingDirectory already absorb the common, short-lived
+                // case, so if it still failed, point the player at the likely cause instead of
+                // surfacing the bare Win32 exception text.
+                var errorMessage = promoteResult.ErrorType == OperationErrorType.PermissionDenied
+                    ? $"{promoteResult.ErrorMessage} Make sure {request.Game.Name} isn't still running, " +
+                      "and that no antivirus or cloud-sync tool is scanning its folder, then try again."
+                    : promoteResult.ErrorMessage;
+
+                return CompilationResult.Fail(promoteResult.ErrorType, errorMessage);
             }
 
             // --- Linking OK, update the profile manifest and return the result ---
@@ -156,21 +170,21 @@ namespace reflict_mod_manager.Services
                 // Path 1: First compilation, no previous build to back up.
                 if (!Directory.Exists(finalPath))
                 {
-                    Directory.Move(stagingPath, finalPath);
+                    MoveDirectoryWithRetry(stagingPath, finalPath);
                     return OperationResult.Ok();
                 }
 
                 // Path 2: There is a previous build, try to promote the new one.
                 var previousBuildPath = $"{finalPath}.previous_{Guid.NewGuid():N}";
-                Directory.Move(finalPath, previousBuildPath);
+                MoveDirectoryWithRetry(finalPath, previousBuildPath);
                 try
                 {
-                    Directory.Move(stagingPath, finalPath);
+                    MoveDirectoryWithRetry(stagingPath, finalPath);
                 }
                 catch
                 {
                     // Error promoting the new build, restore the previous one.
-                    Directory.Move(previousBuildPath, finalPath);
+                    MoveDirectoryWithRetry(previousBuildPath, finalPath);
                     throw;
                 }
 
@@ -188,19 +202,90 @@ namespace reflict_mod_manager.Services
             }
         }
 
+        /// <summary>Removes any staging/backup folder left behind by an earlier, interrupted compile.</summary>
+        private static void CleanUpOrphanedBuildFolders(string profileFolderPath)
+        {
+            if (!Directory.Exists(profileFolderPath))
+                return;
+
+            var orphanPaths = Directory.EnumerateDirectories(profileFolderPath, "GameInstallation.staging_*")
+                .Concat(Directory.EnumerateDirectories(profileFolderPath, "GameInstallation.previous_*"));
+
+            foreach (var orphanPath in orphanPaths)
+                TryDeleteDirectory(orphanPath);
+        }
+
+        private const int MaxFileOperationRetries = 5;
+        private static readonly TimeSpan FileOperationRetryDelay = TimeSpan.FromMilliseconds(250);
+
+        /// <summary>
+        /// Renames a directory, retrying a few times on a short delay first.
+        /// Prevents transient locks from causing compilation errors.
+        /// </summary>
+        private static void MoveDirectoryWithRetry(string sourcePath, string destinationPath)
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    Directory.Move(sourcePath, destinationPath);
+                    return;
+                }
+                catch (Exception ex) when (attempt < MaxFileOperationRetries && ex is IOException or UnauthorizedAccessException)
+                {
+                    Thread.Sleep(FileOperationRetryDelay);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Attempts to delete a directory, retrying a few times on a short delay first.
+        /// Failure is logged but not fatal.
+        /// </summary>
+        /// <param name="path"></param>
         private static void TryDeleteDirectory(string path)
         {
-            try
+            for (var attempt = 1; attempt <= MaxFileOperationRetries; attempt++)
             {
-                if (Directory.Exists(path))
+                try
+                {
+                    if (!Directory.Exists(path))
+                        return;
+
+                    ClearReadOnlyAttributes(path);
                     Directory.Delete(path, recursive: true);
+                    return;
+                }
+                catch (IOException) when (attempt < MaxFileOperationRetries)
+                {
+                    Thread.Sleep(FileOperationRetryDelay);
+                }
+                catch (UnauthorizedAccessException) when (attempt < MaxFileOperationRetries)
+                {
+                    Thread.Sleep(FileOperationRetryDelay);
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
             }
-            catch (IOException)
+        }
+
+        /// <summary>
+        /// Clears the read-only attribute from every file under <paramref name="path"/>. Hard-linked
+        /// files share the same on-disk attributes as their source, so a game installed from
+        /// read-only physical media can leave every linked copy read-only too - and a recursive
+        /// Directory.Delete throws UnauthorizedAccessException the moment it meets one.
+        /// </summary>
+        private static void ClearReadOnlyAttributes(string path)
+        {
+            foreach (var filePath in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
             {
-                // Best-effort cleanup, a leftover staging/backup folder doesn't corrupt anything.
-            }
-            catch (UnauthorizedAccessException)
-            {
+                var attributes = File.GetAttributes(filePath);
+                if ((attributes & FileAttributes.ReadOnly) != 0)
+                    File.SetAttributes(filePath, attributes & ~FileAttributes.ReadOnly);
             }
         }
     }
