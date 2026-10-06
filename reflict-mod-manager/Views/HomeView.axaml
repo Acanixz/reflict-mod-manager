@@ -44,7 +44,9 @@
             </Grid>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
-                <Button Content="Scan my drives (coming soon)" IsEnabled="False" ToolTip.Tip="Coming in a future update."/>
+                <Border ToolTip.Tip="Coming in a future update.">
+                    <Button Content="Scan my drives (coming soon)" IsEnabled="False"/>
+                </Border>
                 <Button Content="Add game manually" Command="{Binding AddGameCommand}"/>
             </StackPanel>
         </StackPanel>
@@ -68,7 +70,8 @@
                     </Border>
                     <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="6">
                         <TextBlock Text="CONTINUE" FontSize="10" FontWeight="Bold" Opacity="0.6"/>
-                        <TextBlock Text="{Binding ContinueGame.Name}" FontSize="18" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding ContinueGame.Name}" FontSize="18" FontWeight="Bold"
+                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ContinueGame.Name}"/>
                         <Button Content="Open" Command="{Binding ContinuePlayingCommand}" HorizontalAlignment="Left"/>
                     </StackPanel>
                 </Grid>

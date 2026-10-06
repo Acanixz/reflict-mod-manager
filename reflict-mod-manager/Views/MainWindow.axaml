@@ -53,8 +53,9 @@
             <!-- Add game -->
             <StackPanel Grid.Row="2" Margin="8,4">
                 <Button Content="+ Add game..." Command="{Binding AddGameCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-                <TextBox Margin="0,6,0,0" Watermark="Search library" IsEnabled="False"
-                         ToolTip.Tip="Library search is planned for a future update."/>
+                <Border ToolTip.Tip="Library search is planned for a future update.">
+                    <TextBox Margin="0,6,0,0" Watermark="Search library" IsEnabled="False"/>
+                </Border>
             </StackPanel>
 
             <!-- Library -->
@@ -62,6 +63,7 @@
                 <TextBlock DockPanel.Dock="Top" Text="LIBRARY" FontSize="10" FontWeight="Bold" Opacity="0.6" Margin="0,0,0,4"/>
             </DockPanel>
             <ListBox Grid.Row="4" Margin="4,0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ItemsSource="{Binding Library}"
                      SelectedItem="{Binding SelectedLibraryEntry, Mode=TwoWay}">
                 <ListBox.Styles>
@@ -71,15 +73,15 @@
                 </ListBox.Styles>
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="models:GameEntry">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Grid Width="16" Height="16">
+                        <Grid ColumnDefinitions="16,*" ColumnSpacing="6">
+                            <Grid Grid.Column="0" Width="16" Height="16">
                                 <Image Source="/Assets/PlaceholderIcon.png" Width="16" Height="16"
                                        IsVisible="{Binding IconPath, Converter={x:Static conv:StringConverters.IsNullOrEmpty}}"/>
                                 <Image Source="{Binding IconPath, Converter={StaticResource PathToBitmapConverter}}" Width="16" Height="16"
                                        IsVisible="{Binding IconPath, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
                             </Grid>
-                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" VerticalAlignment="Center"/>
-                        </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" VerticalAlignment="Center"/>
+                        </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>

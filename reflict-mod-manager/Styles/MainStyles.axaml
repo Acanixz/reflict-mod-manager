@@ -1,6 +1,11 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+    <!-- TOOLTIP (Global enable) -->
+    <Style Selector="Control">
+        <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+    </Style>
+
     <!-- TEXT -->
     <Style Selector="TextBlock.title">
         <Setter Property="FontSize" Value="26" />

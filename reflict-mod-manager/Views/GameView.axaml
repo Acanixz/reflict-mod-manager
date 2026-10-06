@@ -18,18 +18,20 @@
                 <TextBlock Text="GAME THUMBNAIL" Foreground="White" Opacity="0.4" FontSize="11"
                            HorizontalAlignment="Center" VerticalAlignment="Center"
                            IsVisible="{Binding ThumbnailPath, Converter={x:Static conv:StringConverters.IsNullOrEmpty}}"/>
-                <StackPanel Orientation="Horizontal" Spacing="8"
-                            HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,10">
-                    <TextBlock Text="{Binding GameName}" Foreground="White" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <Border Background="#C0392B" CornerRadius="3" Padding="6,2" VerticalAlignment="Center" IsVisible="{Binding IsInstallationMissing}">
-                        <TextBlock Text="Game folder missing" Foreground="White" FontSize="10" FontWeight="Bold"/>
-                    </Border>
-                    <Border Background="#6B6B6B" CornerRadius="3" Padding="6,2" VerticalAlignment="Center" IsVisible="{Binding NeedsSetup}">
-                        <TextBlock Text="Not set up yet" Foreground="White" FontSize="10" FontWeight="Bold"/>
-                    </Border>
-                </StackPanel>
-                <TextBlock Text="{Binding InstallationPath}" Foreground="White" Opacity="0.7" FontSize="11"
-                           HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,10"/>
+                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Bottom" Margin="12,0,12,10">
+                    <Grid Grid.Column="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,12,0">
+                        <TextBlock Grid.Column="0" Text="{Binding GameName}" Foreground="White" FontSize="20" FontWeight="Bold"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GameName}"/>
+                        <Border Grid.Column="1" Margin="8,0,0,0" Background="#C0392B" CornerRadius="3" Padding="6,2" VerticalAlignment="Center" IsVisible="{Binding IsInstallationMissing}">
+                            <TextBlock Text="Game folder missing" Foreground="White" FontSize="10" FontWeight="Bold"/>
+                        </Border>
+                        <Border Grid.Column="2" Margin="8,0,0,0" Background="#6B6B6B" CornerRadius="3" Padding="6,2" VerticalAlignment="Center" IsVisible="{Binding NeedsSetup}">
+                            <TextBlock Text="Not set up yet" Foreground="White" FontSize="10" FontWeight="Bold"/>
+                        </Border>
+                    </Grid>
+                    <TextBlock Grid.Column="1" Text="{Binding InstallationPath}" Foreground="White" Opacity="0.7" FontSize="11"
+                               VerticalAlignment="Bottom" MaxWidth="260" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding InstallationPath}"/>
+                </Grid>
             </Grid>
         </Border>
 
@@ -60,7 +62,9 @@
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="Locate folder..." Command="{Binding LocateFolderCommand}"/>
                         <Button Content="Try again" Command="{Binding TryAgainCommand}"/>
-                        <Button Content="Restore from backup..." IsEnabled="False" ToolTip.Tip="Backups aren't implemented yet."/>
+                        <Border ToolTip.Tip="Backups aren't implemented yet.">
+                            <Button Content="Restore from backup..." IsEnabled="False"/>
+                        </Border>
                         <Button Content="Remove from library" Command="{Binding RemoveGameCommand}"/>
                     </StackPanel>
                     <TextBlock Text="{Binding RemoveGameError}" Foreground="DarkRed" TextWrapping="Wrap" FontSize="11"
@@ -69,7 +73,7 @@
 
                 <!-- ===== State 2: first-time setup ===== -->
                 <StackPanel IsVisible="{Binding NeedsSetup}" Margin="0,16" Spacing="14" MaxWidth="560" HorizontalAlignment="Left">
-                    <TextBlock Text="{Binding GameName, StringFormat='Set up {0} for profiles'}" Classes="section-title"/>
+                    <TextBlock Text="{Binding GameName, StringFormat='Set up {0} for profiles'}" Classes="section-title" TextWrapping="Wrap"/>
                     <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.85"
                                Text="Reflict creates shortcuts to the game and custom PATHs in a unique folder. The game keeps working exactly as before, these shortcuts just point to whichever profile is active."/>
 
@@ -111,7 +115,9 @@
                     </Border>
 
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Edit PATHs and exclusions..." IsEnabled="False" ToolTip.Tip="Coming in a future update."/>
+                        <Border ToolTip.Tip="Coming in a future update.">
+                            <Button Content="Edit PATHs and exclusions..." IsEnabled="False"/>
+                        </Border>
                         <TextBlock Text="Custom PATHs are folders outside the game it writes to. Excluded folders are never linked or moved."
                                    FontSize="11" Opacity="0.7" VerticalAlignment="Center" TextWrapping="Wrap"/>
                     </StackPanel>
@@ -164,8 +170,10 @@
                         </ComboBox>
                     </StackPanel>
 
-                    <Button Content="{Binding GameName, StringFormat='Play {0}'}" HorizontalAlignment="Stretch"
-                            Command="{Binding PlayCommand}" IsEnabled="{Binding CanPlay}"/>
+                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Command="{Binding PlayCommand}" IsEnabled="{Binding CanPlay}">
+                        <TextBlock Text="{Binding GameName, StringFormat='Play {0}'}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GameName}"/>
+                    </Button>
                     <TextBlock Text="Compiling..." FontSize="11" Opacity="0.7" IsVisible="{Binding IsCompiling}"/>
                     <TextBlock Text="{Binding PlayError}" Foreground="DarkRed" TextWrapping="Wrap" FontSize="11"
                                IsVisible="{Binding PlayError, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
@@ -177,10 +185,18 @@
             <TabItem Header="Profiles" IsEnabled="{Binding IsReadyToPlay}">
                 <StackPanel Margin="0,16" Spacing="10">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="New profile..." IsEnabled="False" ToolTip.Tip="Coming in a future update."/>
-                        <Button Content="Duplicate" IsEnabled="False" ToolTip.Tip="Coming in a future update."/>
-                        <Button Content="Rename" IsEnabled="False" ToolTip.Tip="Coming in a future update."/>
-                        <Button Content="Delete" IsEnabled="False" ToolTip.Tip="Coming in a future update."/>
+                        <Border ToolTip.Tip="Coming in a future update.">
+                            <Button Content="New profile..." IsEnabled="False"/>
+                        </Border>
+                        <Border ToolTip.Tip="Coming in a future update.">
+                            <Button Content="Duplicate" IsEnabled="False"/>
+                        </Border>
+                        <Border ToolTip.Tip="Coming in a future update.">
+                            <Button Content="Rename" IsEnabled="False"/>
+                        </Border>
+                        <Border ToolTip.Tip="Coming in a future update.">
+                            <Button Content="Delete" IsEnabled="False"/>
+                        </Border>
                     </StackPanel>
                     <ListBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}">
                         <ListBox.ItemTemplate>
@@ -199,7 +215,9 @@
             <!-- ===== Mods ===== -->
             <TabItem Header="Mods" IsEnabled="{Binding IsReadyToPlay}">
                 <StackPanel Margin="0,16" Spacing="8">
-                    <Button Content="Install mod..." IsEnabled="False" ToolTip.Tip="Mod import is planned for a future update."/>
+                    <Border ToolTip.Tip="Mod import is planned for a future update.">
+                        <Button Content="Install mod..." IsEnabled="False"/>
+                    </Border>
                     <TextBlock Text="No mods installed yet." FontSize="12" Opacity="0.7" Margin="0,8,0,0"/>
                 </StackPanel>
             </TabItem>
