@@ -27,5 +27,13 @@ namespace reflict_mod_manager.Models
 
         /// <summary>History of conflicts found across compilations, kept for auditability.</summary>
         public List<ConflictReport> Conflicts { get; set; } = new();
+
+        /// <summary>
+        /// List of paths managed by mods outside of GameInstallation/, preventing
+        /// mods from being left behind due to desynchronization between installation state and
+        /// the Custom PATH directories.
+        /// Key is the CustomPathEntry name, value is a list of relative paths that are managed by mods.
+        /// </summary>
+        public Dictionary<string, List<string>> ModManagedPathFiles { get; set; } = new();
     }
 }

@@ -36,6 +36,22 @@ namespace reflict_mod_manager.Services
         public static string GetGameInstallationFolderPath(string profileFolderPath) =>
             Path.Combine(profileFolderPath, "GameInstallation");
 
+        /// <summary>Returns the path to a profile's PATHs folder (one subfolder per linked CustomPathEntry).</summary>
+        public static string GetPathsFolderPath(string profileFolderPath) => Path.Combine(profileFolderPath, "PATHs");
+
+        /// <summary>Returns the path to one CustomPathEntry's private copy inside a profile.</summary>
+        public static string GetPathMappingFolderPath(string profileFolderPath, string variableName) =>
+            Path.Combine(GetPathsFolderPath(profileFolderPath), PathHelper.SanitizeFileName(variableName));
+
+        /// <summary>
+        /// Returns the path to the PATHsBackup folder inside an instance, where backups of CustomPathEntry's original data are stored.
+        /// </summary>
+        public static string GetPathsBackupFolderPath(string instanceFolderPath) => Path.Combine(instanceFolderPath, "PATHsBackup");
+
+        /// <summary>Returns the path to one CustomPathEntry's backup inside an instance.</summary>
+        public static string GetPathBackupFolderPath(string instanceFolderPath, string variableName) =>
+            Path.Combine(GetPathsBackupFolderPath(instanceFolderPath), PathHelper.SanitizeFileName(variableName));
+
         public static void EnsureDirectoriesExist()
         {
             Directory.CreateDirectory(GamesFolderPath);

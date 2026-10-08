@@ -60,6 +60,9 @@ namespace reflict_mod_manager.Services
             if (!Directory.Exists(sourceDirectoryPath))
                 return OperationResult.Fail(OperationErrorType.NotFound, $"Source directory not found: {sourceDirectoryPath}");
 
+            // Remove the ending slash to prevent accidentally creating a normal directory instead of a symlink
+            linkDirectoryPath = linkDirectoryPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
             var parentDirectory = Path.GetDirectoryName(linkDirectoryPath);
             if (!string.IsNullOrEmpty(parentDirectory))
                 Directory.CreateDirectory(parentDirectory);

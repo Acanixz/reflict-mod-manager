@@ -8,8 +8,10 @@ using reflict_mod_manager.Helpers;
 using reflict_mod_manager.Models;
 using reflict_mod_manager.Services;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace reflict_mod_manager.ViewModels
@@ -22,6 +24,9 @@ namespace reflict_mod_manager.ViewModels
     {
         private readonly IGameEntryService _gameEntryService;
         private readonly ICompilationService _compilationService;
+        private readonly IPathMappingService _pathMappingService;
+        private readonly IModLibraryService _modLibraryService;
+        private readonly IConflictDetectionService _conflictDetectionService;
         private readonly IFilePickerService _filePickerService;
         private readonly INavigationService _navigation;
         private readonly HomeViewModel _home;
@@ -31,6 +36,9 @@ namespace reflict_mod_manager.ViewModels
             GameEntry entry,
             IGameEntryService gameEntryService,
             ICompilationService compilationService,
+            IPathMappingService pathMappingService,
+            IModLibraryService modLibraryService,
+            IConflictDetectionService conflictDetectionService,
             IFilePickerService filePickerService,
             INavigationService navigation,
             HomeViewModel home,
@@ -39,6 +47,9 @@ namespace reflict_mod_manager.ViewModels
             Entry = entry;
             _gameEntryService = gameEntryService;
             _compilationService = compilationService;
+            _pathMappingService = pathMappingService;
+            _modLibraryService = modLibraryService;
+            _conflictDetectionService = conflictDetectionService;
             _filePickerService = filePickerService;
             _navigation = navigation;
             _home = home;
@@ -89,6 +100,8 @@ namespace reflict_mod_manager.ViewModels
             SelectedProfile = Profiles.Count > 0 ? Profiles[0] : null;
             RefreshInstallationStatus();
         }
+
+        partial void OnSelectedProfileChanged(Profile? value) => RefreshMods();
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(CanPlay))]
@@ -189,17 +202,37 @@ namespace reflict_mod_manager.ViewModels
 
             try
             {
+                var resolvedMods = Mods.Where(row => row.IsEnabled).Select(row => row.Mod).ToList();
+
                 var request = new CompilationRequest
                 {
                     Game = Entry,
                     Instance = SelectedInstance,
-                    Profile = SelectedProfile
+                    Profile = SelectedProfile,
+                    ResolvedMods = resolvedMods
                 };
 
                 var compileResult = await _compilationService.CompileAsync(request);
                 if (!compileResult.Success)
                 {
                     PlayError = compileResult.ErrorMessage;
+                    return null;
+                }
+
+                // --- Link this instance's custom PATHs to the just-compiled profile's private copies ---
+                var pathsResult = await AttachCustomPathsAsync(SelectedInstance, SelectedProfile);
+                if (!pathsResult.Success)
+                {
+                    PlayError = pathsResult.ErrorMessage;
+                    return null;
+                }
+
+                // --- Overlay each resolved mod's Custom-PATH-targeted files, replacing whatever the
+                // previous compile placed there on a mod's behalf (never touching player saves/config) ---
+                var overlayResult = await _pathMappingService.ApplyModOverlayAsync(SelectedInstance, SelectedProfile, resolvedMods);
+                if (!overlayResult.Success)
+                {
+                    PlayError = overlayResult.ErrorMessage;
                     return null;
                 }
 
@@ -214,6 +247,22 @@ namespace reflict_mod_manager.ViewModels
             {
                 IsCompiling = false;
             }
+        }
+
+        /// <summary>
+        /// Attaches every declared CustomPathEntry to the profile's private copy 
+        /// and makes sure already-linked ones still point at it.
+        /// </summary>
+        private async Task<OperationResult> AttachCustomPathsAsync(GameInstance instance, Profile profile)
+        {
+            foreach (var customPath in instance.CustomPaths)
+            {
+                var attachResult = await _pathMappingService.BackupAndAttachAsync(instance, customPath);
+                if (!attachResult.Success)
+                    return attachResult;
+            }
+
+            return await _pathMappingService.RelinkActiveProfileAsync(instance, profile);
         }
 
         /// <summary>
@@ -238,6 +287,223 @@ namespace reflict_mod_manager.ViewModels
                 PlayError = launchResult.ErrorMessage;
         }
 
+        // ---- Mods Tab ----
+
+        public ObservableCollection<ModRowViewModel> Mods { get; } = new();
+
+        [ObservableProperty]
+        public partial ModRowViewModel? SelectedMod { get; set; }
+
+        [ObservableProperty]
+        public partial bool IsImportingMod { get; set; }
+
+        [ObservableProperty]
+        public partial string? ModsError { get; set; }
+
+        /// <summary>
+        /// Mods already in the game's shared library that aren't in the selected profile's
+        /// load order yet. This lets a previously-removed mod be re-added without re-importing its folder.
+        /// </summary>
+        public ObservableCollection<Mod> AvailableLibraryMods { get; } = new();
+
+        [ObservableProperty]
+        public partial Mod? SelectedLibraryMod { get; set; }
+
+        /// <summary>
+        /// Rebuilds the Mods tab's rows from the selected profile's ModLoadOrder, resolving each
+        /// ModReference against the game's shared library.
+        /// Broken references are silently skipped.
+        /// </summary>
+        private void RefreshMods()
+        {
+            // --- Unsubscribe from old rows and clear collection ---
+            foreach (var row in Mods)
+                row.EnabledChanged -= OnModRowEnabledChanged;
+
+            Mods.Clear();
+            SelectedMod = null;
+
+            if (SelectedInstance is null || SelectedProfile is null)
+            {
+                AvailableLibraryMods.Clear();
+                SelectedLibraryMod = null;
+                return;
+            }
+
+            // --- Rebuild the rows from updated profile load order and library ---
+            var library = _modLibraryService.ListModsForGame(Entry.Id).ToDictionary(mod => mod.ModId);
+            foreach (var reference in SelectedProfile.ModLoadOrder)
+            {
+                if (!library.TryGetValue(reference.ModId, out var mod))
+                    continue;
+
+                var row = new ModRowViewModel(mod, reference);
+                row.EnabledChanged += OnModRowEnabledChanged;
+                Mods.Add(row);
+            }
+
+            RefreshAvailableLibraryMods(library.Values);
+            RefreshConflicts();
+        }
+
+        /// <summary>
+        /// Recomputes which of the game's library mods aren't referenced by the selected
+        /// profile yet.
+        /// </summary>
+        private void RefreshAvailableLibraryMods(IEnumerable<Mod> library)
+        {
+            var referencedModIds = SelectedProfile!.ModLoadOrder.Select(reference => reference.ModId).ToHashSet();
+
+            AvailableLibraryMods.Clear();
+            foreach (var mod in library.Where(mod => !referencedModIds.Contains(mod.ModId)))
+                AvailableLibraryMods.Add(mod);
+
+            SelectedLibraryMod = null;
+        }
+
+        private void OnModRowEnabledChanged(object? sender, EventArgs e)
+        {
+            RefreshConflicts();
+            PersistSelectedInstance();
+        }
+
+        /// <summary>
+        /// Recomputes per-row conflict labels from every currently-enabled mod, most to least prioritary.
+        /// </summary>
+        private void RefreshConflicts()
+        {
+            var enabledModsInOrder = Mods.Where(row => row.IsEnabled).Select(row => row.Mod).ToList();
+            var conflicts = _conflictDetectionService.DetectConflicts(enabledModsInOrder);
+
+            foreach (var row in Mods)
+                row.ConflictLabel = "";
+
+            foreach (var conflict in conflicts)
+            {
+                foreach (var modId in conflict.ConflictingModIds)
+                {
+                    var row = Mods.FirstOrDefault(r => r.Mod.ModId == modId);
+                    if (row is null)
+                        continue;
+
+                    row.ConflictLabel = row.ConflictLabel.Length == 0
+                        ? $"conflicts on {conflict.RelativeFilePath}"
+                        : $"{row.ConflictLabel}; {conflict.RelativeFilePath}";
+                }
+            }
+        }
+
+        /// <summary>
+        /// Saves the selected instance after mod load-order changes 
+        /// (add/remove/reorder/enable mods).
+        /// </summary>
+        private void PersistSelectedInstance()
+        {
+            if (SelectedInstance is not null)
+                _gameEntryService.UpdateInstance(Entry.Id, SelectedInstance);
+        }
+
+        /// <summary>
+        /// Imports a mod from a local folder into the game's shared library (RF03's "folder" half)
+        /// and appends it, enabled, to the selected profile's load order as a new ModReference.
+        /// </summary>
+        [RelayCommand]
+        private async Task InstallMod()
+        {
+            if (SelectedInstance is null || SelectedProfile is null)
+                return;
+
+            var sourcePath = await _filePickerService.PickFolderAsync(
+                new FolderPickerOpenOptions { Title = "Select the mod's folder" });
+            if (sourcePath is null)
+                return;
+
+            IsImportingMod = true;
+            ModsError = null;
+
+            try
+            {
+                var importResult = await _modLibraryService.ImportModAsync(Entry.Id, sourcePath);
+                if (!importResult.Success || importResult.Value is null)
+                {
+                    ModsError = importResult.ErrorMessage;
+                    return;
+                }
+
+                SelectedProfile.ModLoadOrder.Add(new ModReference
+                {
+                    ModId = importResult.Value.ModId,
+                    Version = importResult.Value.Version,
+                    Enabled = true
+                });
+
+                PersistSelectedInstance();
+                RefreshMods();
+            }
+            finally
+            {
+                IsImportingMod = false;
+            }
+        }
+
+        /// <summary>Re-attaches a mod that's already in the game's shared library.</summary>
+        [RelayCommand]
+        private void AddExistingMod()
+        {
+            if (SelectedProfile is null || SelectedLibraryMod is null)
+                return;
+
+            SelectedProfile.ModLoadOrder.Add(new ModReference
+            {
+                ModId = SelectedLibraryMod.ModId,
+                Version = SelectedLibraryMod.Version,
+                Enabled = true
+            });
+
+            PersistSelectedInstance();
+            RefreshMods();
+        }
+
+        /// <summary>
+        /// Removes a ModReference from the profile's load order.
+        /// The imported mod itself stays in the game's shared library 
+        /// (removing it there entirely is TCC III scope).
+        /// </summary>
+        [RelayCommand]
+        private void RemoveModReference(ModRowViewModel? row)
+        {
+            if (row is null || SelectedProfile is null)
+                return;
+
+            SelectedProfile.ModLoadOrder.Remove(row.Reference);
+            PersistSelectedInstance();
+            RefreshMods();
+        }
+
+        [RelayCommand]
+        private void MoveModUp(ModRowViewModel? row) => MoveModReference(row, -1);
+
+        [RelayCommand]
+        private void MoveModDown(ModRowViewModel? row) => MoveModReference(row, 1);
+
+        /// <summary>Swaps a ModReference's position in the load order - first is most prioritary.</summary>
+        private void MoveModReference(ModRowViewModel? row, int delta)
+        {
+            if (row is null || SelectedProfile is null)
+                return;
+
+            var order = SelectedProfile.ModLoadOrder;
+            var index = order.IndexOf(row.Reference);
+            var newIndex = index + delta;
+            if (index < 0 || newIndex < 0 || newIndex >= order.Count)
+                return;
+
+            (order[index], order[newIndex]) = (order[newIndex], order[index]);
+            PersistSelectedInstance();
+            RefreshMods();
+            SelectedMod = Mods.FirstOrDefault(m => m.Reference == row.Reference);
+        }
+
         [ObservableProperty]
         public partial string? RemoveGameError { get; set; }
 
@@ -252,14 +518,25 @@ namespace reflict_mod_manager.ViewModels
         [RelayCommand]
         private void NotNow() => _navigation.NavigateTo(_home);
 
-        // TODO: removing a game unlinks it from the mod manager. Compiled GameInstallation/ hard
-        // links are already safe (deleting them is just dropping Reflict's own directory entries,
-        // the real install is untouched) - but once PATH linking exists, this must also call
-        // IPathMappingService.DetachAsync for every instance first, since a PATH's symlink target
-        // lives outside Reflict's folder and wouldn't be restored by deleting Reflict's own copy alone.
+        /// <summary>
+        /// Removes a game entry from the library, restoring it back to its original state
+        /// </summary>
+        /// <returns></returns>
         [RelayCommand]
-        private void RemoveGame()
+        private async Task RemoveGame()
         {
+            // --- Detach every instance's Custom PATHs first, so the user can still access them afterward ---
+            foreach (var instance in Entry.Instances)
+            {
+                var detachResult = await _pathMappingService.DetachAsync(instance);
+                if (!detachResult.Success)
+                {
+                    RemoveGameError = detachResult.ErrorMessage;
+                    return;
+                }
+            }
+
+            // --- Finally, remove the game entry itself from the mod manager's library ---
             var result = _gameEntryService.RemoveGame(Entry.Id);
             if (!result.Success)
             {

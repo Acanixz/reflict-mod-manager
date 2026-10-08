@@ -6,10 +6,9 @@ namespace reflict_mod_manager.Services
 {
     /// <summary>
     /// Imports and manages a game's mod library.
-    /// Not implemented yet!
+    /// Implemented by <see cref="ModLibraryService"/>.
     /// <see cref="ImportModAsync"/> from a local folder is scoped for TCC II; extracting mods
-    /// packaged as .zip is planned for TCC III. This contract exists so the presentation
-    /// layer and <see cref="ICompilationService"/> can already be designed against it.
+    /// packaged as .zip is planned for TCC III.
     /// </summary>
     public interface IModLibraryService
     {

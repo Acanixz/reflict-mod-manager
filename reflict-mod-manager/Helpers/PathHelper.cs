@@ -65,5 +65,13 @@ namespace reflict_mod_manager.Helpers
             foreach (var filePath in Directory.EnumerateFiles(sourceDirectoryPath, "*", SearchOption.AllDirectories))
                 File.Copy(filePath, Path.Combine(destinationDirectoryPath, Path.GetRelativePath(sourceDirectoryPath, filePath)), overwrite: true);
         }
+
+        /// <summary>Checks whether <paramref name="path"/> is a directory symbolic link (reparse point).</summary>
+        public static bool IsSymbolicLink(string path) =>
+            Directory.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+
+        /// <summary>Resolves a directory symlink's immediate target, or null if it isn't one.</summary>
+        public static string? ResolveSymbolicLinkTarget(string linkPath) =>
+            Directory.ResolveLinkTarget(linkPath, returnFinalTarget: false)?.FullName;
     }
 }

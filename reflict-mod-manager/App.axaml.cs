@@ -203,6 +203,8 @@ namespace reflict_mod_manager
             services.AddSingleton<ILinkService, LinkService>();
             services.AddSingleton<IConflictDetectionService, ConflictDetectionService>();
             services.AddSingleton<ICompilationService, CompilationService>();
+            services.AddSingleton<IPathMappingService, PathMappingService>();
+            services.AddSingleton<IModLibraryService, ModLibraryService>();
             services.AddSingleton<ISettingsService, SettingsService>();
             services.AddSingleton<INavigationService, NavigationService>();
             services.AddSingleton<IFilePickerService>(new FilePickerService(mainWindow));

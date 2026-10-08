@@ -45,6 +45,8 @@ namespace reflict_mod_manager.Services
                 return CompilationResult.Fail(OperationErrorType.ValidationFailed,
                     "The game installation and Reflict's library are on different volumes. Hard links can't cross volumes!");
 
+            WarnAboutUnresolvedModTargets(request);
+
             // --- Detect conflicts between enabled mods, and either block or resolve them according to the profile's settings ---
             var conflicts = conflictDetectionService.DetectConflicts(request.ResolvedMods);
             if (conflicts.Count > 0 && request.Game.ConfResolutionMode == ConflictResolutionMode.Blocked)
@@ -71,8 +73,8 @@ namespace reflict_mod_manager.Services
             if (!linkResult.Success)
             {
                 TryDeleteDirectory(stagingPath);
-                return CompilationResult.Fail(linkResult.ErrorType, $"Failed to link installation files, make sure " + 
-                "the game is not running and no other process is accessing its files. Error: {linkResult.ErrorMessage}");
+                return CompilationResult.Fail(linkResult.ErrorType, "Failed to link installation files, make sure " +
+                    $"the game is not running and no other process is accessing its files. Error: {linkResult.ErrorMessage}");
             }
 
             var promoteResult = PromoteStagingDirectory(stagingPath, gameInstallationPath);
@@ -130,13 +132,15 @@ namespace reflict_mod_manager.Services
 
         /// <summary>
         /// Overlays resolved mods on top of the base game, lowest priority is linked first, so a higher
-        /// priority mod's link is the last one written and therefore wins any shared file.
+        /// priority mod's link is the last one written and therefore wins any shared file. Only files
+        /// targeting GameInstallation are handled here - a mod's Custom-PATH-targeted files are
+        /// overlaid separately by <see cref="IPathMappingService.ApplyModOverlayAsync"/>.
         /// </summary>
         private OperationResult LinkResolvedMods(List<Mod> resolvedModsMostToLeastPriority, string destinationRoot)
         {
             foreach (var mod in Enumerable.Reverse(resolvedModsMostToLeastPriority))
             {
-                foreach (var modFile in mod.Files)
+                foreach (var modFile in mod.Files.Where(f => string.Equals(f.Target, ModFile.GameInstallationTarget, StringComparison.OrdinalIgnoreCase)))
                 {
                     var destinationFilePath = Path.Combine(destinationRoot, modFile.RelativePath);
 
@@ -145,7 +149,7 @@ namespace reflict_mod_manager.Services
                         return OperationResult.Fail(OperationErrorType.ValidationFailed,
                             $"Mod '{mod.Name}' declares a file path that escapes the installation folder: {modFile.RelativePath}");
 
-                    var sourceFilePath = Path.Combine(mod.InstalledPath, modFile.RelativePath);
+                    var sourceFilePath = Path.Combine(mod.InstalledPath, modFile.Target, modFile.RelativePath);
 
                     // Overwrites a lower-priority mod's (or the base game's) link to the same relative path.
                     if (File.Exists(destinationFilePath))
@@ -158,6 +162,25 @@ namespace reflict_mod_manager.Services
             }
 
             return OperationResult.Ok();
+        }
+
+        /// <summary>
+        /// Logs a warning for any resolved mod file whose Target is neither GameInstallation nor one of
+        /// this instance's declared Custom PATHs, since it has nowhere to go.
+        /// </summary>
+        private void WarnAboutUnresolvedModTargets(CompilationRequest request)
+        {
+            var validTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ModFile.GameInstallationTarget };
+            foreach (var customPath in request.Instance.CustomPaths)
+                validTargets.Add(customPath.VariableName);
+
+            foreach (var mod in request.ResolvedMods)
+            {
+                foreach (var target in mod.Files.Select(f => f.Target).Distinct().Where(t => !validTargets.Contains(t)))
+                    logger.LogWarning(
+                        "Mod '{ModName}' targets '{Target}', which isn't GameInstallation or a Custom PATH declared on this instance - its files for that target weren't linked anywhere.",
+                        mod.Name, target);
+            }
         }
 
         /// <summary>

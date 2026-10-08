@@ -172,6 +172,9 @@ namespace reflict_mod_manager.ViewModels
             var path = await _filePickerService.PickFolderAsync(new FolderPickerOpenOptions { Title = "Select a custom PATH" });
             if (path is null) return;
 
+            // Resolve original path if the CustomPATH is a symlink from the sibling installation
+            path = ResolveToSiblingExternalPath(path) ?? path;
+
             if (PathHelper.IsPathInsideDirectory(InstallationPath, path) ||
                 PathHelper.IsPathInsideDirectory(path, InstallationPath) ||
                 PathHelper.PathsAreEqual(path, InstallationPath))
@@ -182,6 +185,31 @@ namespace reflict_mod_manager.ViewModels
             }
 
             CustomPathValue = path;
+        }
+
+        /// <summary>
+        /// If <paramref name="pickedPath"/> actually sits inside a sibling installation's already-
+        /// attached Custom PATH, returns that sibling's original external path instead of Reflict's internal one.
+        /// </summary>
+        private string? ResolveToSiblingExternalPath(string pickedPath)
+        {
+            if (ExistingGame is null)
+                return null;
+
+            foreach (var instance in ExistingGame.Instances)
+            {
+                foreach (var customPath in instance.CustomPaths)
+                {
+                    if (!PathHelper.IsSymbolicLink(customPath.Path))
+                        continue;
+
+                    var target = PathHelper.ResolveSymbolicLinkTarget(customPath.Path);
+                    if (target is not null && PathHelper.PathsAreEqual(target, pickedPath))
+                        return customPath.Path;
+                }
+            }
+
+            return null;
         }
 
         private bool CanAddCustomPath() => !string.IsNullOrWhiteSpace(CustomPathName) && !string.IsNullOrWhiteSpace(CustomPathValue);

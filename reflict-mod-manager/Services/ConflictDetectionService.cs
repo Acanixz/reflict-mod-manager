@@ -10,27 +10,31 @@ namespace reflict_mod_manager.Services
     {
         public List<ConflictReport> DetectConflicts(IReadOnlyList<Mod> enabledModsInLoadOrder)
         {
-            var claimantsByRelativePath = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            // Keyed by Target+RelativePath, not RelativePath alone - two mods can coincidentally use
+            // the same relative path for completely unrelated files if they target different places
+            // (e.g. one's "readme.txt" goes into GameInstallation, another's into a Documents PATH).
+            var claimants = new Dictionary<string, (string Target, string RelativePath, List<string> ModIds)>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var mod in enabledModsInLoadOrder)
             {
                 // Claim files for each mod
                 foreach (var file in mod.Files)
                 {
-                    if (!claimantsByRelativePath.TryGetValue(file.RelativePath, out var modIds))
-                        claimantsByRelativePath[file.RelativePath] = modIds = new List<string>();
+                    var key = $"{file.Target} {file.RelativePath}";
+                    if (!claimants.TryGetValue(key, out var entry))
+                        claimants[key] = entry = (file.Target, file.RelativePath, new List<string>());
 
-                    modIds.Add(mod.ModId);
+                    entry.ModIds.Add(mod.ModId);
                 }
             }
 
             // Locate conflicts by finding files claimed by more than one mod
-            return claimantsByRelativePath
-                .Where(pair => pair.Value.Count > 1)
-                .Select(pair => new ConflictReport
+            return claimants.Values
+                .Where(entry => entry.ModIds.Count > 1)
+                .Select(entry => new ConflictReport
                 {
-                    RelativeFilePath = pair.Key,
-                    ConflictingModIds = pair.Value,
+                    RelativeFilePath = $"{entry.Target}/{entry.RelativePath}",
+                    ConflictingModIds = entry.ModIds,
                     Resolved = false
                 })
                 .ToList();
