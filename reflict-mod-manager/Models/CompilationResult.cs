@@ -16,11 +16,13 @@ namespace reflict_mod_manager.Models
             Conflicts = conflicts
         };
 
-        public static new CompilationResult Fail(OperationErrorType errorType, string message) => new()
+        /// <param name="conflicts">Conflicts found before the failure, if detection got that far.</param>
+        public static CompilationResult Fail(OperationErrorType errorType, string message, List<ConflictReport>? conflicts = null) => new()
         {
             Success = false,
             ErrorType = errorType,
-            ErrorMessage = message
+            ErrorMessage = message,
+            Conflicts = conflicts ?? new()
         };
     }
 }

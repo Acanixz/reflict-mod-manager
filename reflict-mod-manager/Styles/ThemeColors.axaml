@@ -1,0 +1,60 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Reflict's own surfaces/accents, on top of Luna's palette.
+         NOTE: The game header/thumbnail placeholder and the splash screen 
+         are intentionally dark by design. (not included here) -->
+    <ResourceDictionary.ThemeDictionaries>
+
+        <!-- Light mode -->
+        <ResourceDictionary x:Key="Default">
+            <!-- Window layout -->
+            <SolidColorBrush x:Key="ReflictContentBackgroundBrush" Color="#F8F8F8" />
+            <SolidColorBrush x:Key="ReflictSidebarBackgroundBrush" Color="#F1EEE3" />
+            <SolidColorBrush x:Key="ReflictSidebarBorderBrush" Color="#ACA899" />
+            <SolidColorBrush x:Key="ReflictSeparatorBrush" Color="#D8D3C2" />
+
+            <!-- Cards and tables -->
+            <SolidColorBrush x:Key="ReflictCardBorderBrush" Color="#C9C3AE" />
+            <SolidColorBrush x:Key="ReflictTableHeaderBrush" Color="#F1EEE3" />
+
+            <!-- Text -->
+            <SolidColorBrush x:Key="ReflictAccentTextBrush" Color="#2A3E9C" />
+            <SolidColorBrush x:Key="ReflictErrorTextBrush" Color="#8B0000" />
+            <SolidColorBrush x:Key="ReflictWarningTextBrush" Color="#8A5A00" />
+            <SolidColorBrush x:Key="ReflictTipIconBrush" Color="#B8860B" />
+
+            <!-- Callout panels: danger (missing folder, remove from library) and notice (setup) -->
+            <SolidColorBrush x:Key="ReflictDangerPanelBackgroundBrush" Color="#FBEFEF" />
+            <SolidColorBrush x:Key="ReflictDangerPanelBorderBrush" Color="#E0A0A0" />
+            <SolidColorBrush x:Key="ReflictNoticePanelBackgroundBrush" Color="#FDF6E3" />
+            <SolidColorBrush x:Key="ReflictNoticePanelBorderBrush" Color="#D9C98A" />
+        </ResourceDictionary>
+
+        <!-- Dark mode -->
+        <ResourceDictionary x:Key="Dark">
+            <!-- Window layout -->
+            <SolidColorBrush x:Key="ReflictContentBackgroundBrush" Color="#232323" />
+            <SolidColorBrush x:Key="ReflictSidebarBackgroundBrush" Color="#2B2B2B" />
+            <SolidColorBrush x:Key="ReflictSidebarBorderBrush" Color="#4F4F4A" />
+            <SolidColorBrush x:Key="ReflictSeparatorBrush" Color="#3C3C38" />
+
+            <!-- Cards and tables -->
+            <SolidColorBrush x:Key="ReflictCardBorderBrush" Color="#4A4A45" />
+            <SolidColorBrush x:Key="ReflictTableHeaderBrush" Color="#3A3A37" />
+
+            <!-- Text -->
+            <SolidColorBrush x:Key="ReflictAccentTextBrush" Color="#7D9CF0" />
+            <SolidColorBrush x:Key="ReflictErrorTextBrush" Color="#FF8A80" />
+            <SolidColorBrush x:Key="ReflictWarningTextBrush" Color="#E0B050" />
+            <SolidColorBrush x:Key="ReflictTipIconBrush" Color="#E8B83A" />
+
+            <!-- Callout panels: danger (missing folder, remove from library) and notice (setup) -->
+            <SolidColorBrush x:Key="ReflictDangerPanelBackgroundBrush" Color="#3A2626" />
+            <SolidColorBrush x:Key="ReflictDangerPanelBorderBrush" Color="#7A3A3A" />
+            <SolidColorBrush x:Key="ReflictNoticePanelBackgroundBrush" Color="#36301F" />
+            <SolidColorBrush x:Key="ReflictNoticePanelBorderBrush" Color="#7A6A30" />
+        </ResourceDictionary>
+
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

@@ -55,28 +55,38 @@ namespace reflict_mod_manager.ViewModels
         public partial bool ShowTipsOnHomeScreen { get; set; }
 
         [ObservableProperty]
-        public partial bool CompileAutomaticallyOnPlay { get; set; }
-
-        [ObservableProperty]
         public partial bool MinimizeWhilePlaying { get; set; }
-
-        [ObservableProperty]
-        public partial bool AskBeforeLaunchingWithUnresolvedConflicts { get; set; }
 
         partial void OnThemeChanged(AppTheme value) => ApplyTheme();
         partial void OnFollowSystemThemeChanged(bool value) => ApplyTheme();
 
+        [ObservableProperty]
+        public partial string? SaveError { get; set; }
+
+        /// <summary>
+        /// Saves and applies the settings. Shows an error and reverts if saving fails.
+        /// </summary>
         [RelayCommand]
         private void Apply()
         {
-            _savedSettings = BuildSettings();
-            _settingsService.Save(_savedSettings);
+            var settings = BuildSettings();
+            var result = _settingsService.Save(settings);
+            if (!result.Success)
+            {
+                LoadFrom(_savedSettings);
+                SaveError = $"Couldn't save settings: {result.ErrorMessage}";
+                return;
+            }
+
+            _savedSettings = settings;
+            SaveError = null;
         }
 
         [RelayCommand]
         private void Cancel()
         {
             LoadFrom(_savedSettings);
+            SaveError = null;
             _navigation.NavigateTo(_home);
         }
 
@@ -90,9 +100,7 @@ namespace reflict_mod_manager.ViewModels
             ShowSplashScreen = settings.ShowSplashScreen;
             OpenLastPlayedGame = settings.OpenLastPlayedGame;
             ShowTipsOnHomeScreen = settings.ShowTipsOnHomeScreen;
-            CompileAutomaticallyOnPlay = settings.CompileAutomaticallyOnPlay;
             MinimizeWhilePlaying = settings.MinimizeWhilePlaying;
-            AskBeforeLaunchingWithUnresolvedConflicts = settings.AskBeforeLaunchingWithUnresolvedConflicts;
             ApplyTheme();
         }
 
@@ -103,9 +111,8 @@ namespace reflict_mod_manager.ViewModels
             ShowSplashScreen = ShowSplashScreen,
             OpenLastPlayedGame = OpenLastPlayedGame,
             ShowTipsOnHomeScreen = ShowTipsOnHomeScreen,
-            CompileAutomaticallyOnPlay = CompileAutomaticallyOnPlay,
             MinimizeWhilePlaying = MinimizeWhilePlaying,
-            AskBeforeLaunchingWithUnresolvedConflicts = AskBeforeLaunchingWithUnresolvedConflicts,
+            SkipAdminElevationExplanation = _savedSettings.SkipAdminElevationExplanation,
             LastPlayedGameId = _savedSettings.LastPlayedGameId
         };
 

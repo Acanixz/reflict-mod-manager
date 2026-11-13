@@ -22,17 +22,16 @@ namespace reflict_mod_manager.Models
         PriorityOrder
     }
 
-    /// <summary>Lifecycle state of a profile relative to its last compilation.</summary>
+    /// <summary>
+    /// Lifecycle state of a profile relative to its last compilation.
+    /// </summary>
     public enum ProfileStatus
     {
         /// <summary>Created but never compiled.</summary>
         Draft,
 
-        /// <summary>Compiled and up to date with its current mod load order/PATHs.</summary>
-        Compiled,
-
-        /// <summary>Was compiled, but its mods/PATHs changed since, compilation needed.</summary>
-        Stale
+        /// <summary>Compiled at least once.</summary>
+        Compiled
     }
 
     /// <summary>How a PathMapping is realized on disk.</summary>

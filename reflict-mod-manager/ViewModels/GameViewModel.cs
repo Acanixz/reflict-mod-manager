@@ -1,8 +1,9 @@
+﻿using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using MessageBox.Avalonia.Enums;
-using MsBox.Avalonia;
+using Microsoft.Extensions.Logging;
 using MsBox.Avalonia.Enums;
 using reflict_mod_manager.Helpers;
 using reflict_mod_manager.Models;
@@ -31,6 +32,7 @@ namespace reflict_mod_manager.ViewModels
         private readonly INavigationService _navigation;
         private readonly HomeViewModel _home;
         private readonly Func<AddGameViewModel> _createAddGameViewModel;
+        private readonly ILogger<GameViewModel> _logger;
 
         public GameViewModel(
             GameEntry entry,
@@ -42,7 +44,8 @@ namespace reflict_mod_manager.ViewModels
             IFilePickerService filePickerService,
             INavigationService navigation,
             HomeViewModel home,
-            Func<AddGameViewModel> createAddGameViewModel)
+            Func<AddGameViewModel> createAddGameViewModel,
+            ILogger<GameViewModel> logger)
         {
             Entry = entry;
             _gameEntryService = gameEntryService;
@@ -54,6 +57,7 @@ namespace reflict_mod_manager.ViewModels
             _navigation = navigation;
             _home = home;
             _createAddGameViewModel = createAddGameViewModel;
+            _logger = logger;
 
             Instances = new ObservableCollection<GameInstance>(entry.Instances);
             SelectedInstance = Instances.Count > 0 ? Instances[0] : null;
@@ -203,6 +207,7 @@ namespace reflict_mod_manager.ViewModels
             try
             {
                 var resolvedMods = Mods.Where(row => row.IsEnabled).Select(row => row.Mod).ToList();
+                var isFirstSetup = SelectedProfile.Status == ProfileStatus.Draft;
 
                 var request = new CompilationRequest
                 {
@@ -219,29 +224,23 @@ namespace reflict_mod_manager.ViewModels
                     return null;
                 }
 
-                // --- Link this instance's custom PATHs to the just-compiled profile's private copies ---
-                var pathsResult = await AttachCustomPathsAsync(SelectedInstance, SelectedProfile);
+                // --- Link Custom PATHs to current profile and overlay the mods' files ---
+                var pathsResult = await LinkCustomPathsAsync(SelectedInstance, SelectedProfile, resolvedMods);
                 if (!pathsResult.Success)
                 {
                     PlayError = pathsResult.ErrorMessage;
-                    return null;
+
+                    // The first setup only counts as done once the PATHs are linked
+                    if (isFirstSetup)
+                        SelectedProfile.Status = ProfileStatus.Draft;
                 }
 
-                // --- Overlay each resolved mod's Custom-PATH-targeted files, replacing whatever the
-                // previous compile placed there on a mod's behalf (never touching player saves/config) ---
-                var overlayResult = await _pathMappingService.ApplyModOverlayAsync(SelectedInstance, SelectedProfile, resolvedMods);
-                if (!overlayResult.Success)
-                {
-                    PlayError = overlayResult.ErrorMessage;
-                    return null;
-                }
-
-                // --- Update instance's profile status and save it ---
+                // --- Save to ensure manifest matches the disk state ---
                 _gameEntryService.UpdateInstance(Entry.Id, SelectedInstance);
                 OnPropertyChanged(nameof(NeedsSetup));
                 OnPropertyChanged(nameof(IsReadyToPlay));
 
-                return compileResult.GameInstallationPath;
+                return pathsResult.Success ? compileResult.GameInstallationPath : null;
             }
             finally
             {
@@ -250,10 +249,10 @@ namespace reflict_mod_manager.ViewModels
         }
 
         /// <summary>
-        /// Attaches every declared CustomPathEntry to the profile's private copy 
-        /// and makes sure already-linked ones still point at it.
+        /// Attaches every declared CustomPathEntry to the profile's private copy, makes sure already-linked
+        /// ones still point at it, then overlays each resolved mod's Custom-PATH-targeted files.
         /// </summary>
-        private async Task<OperationResult> AttachCustomPathsAsync(GameInstance instance, Profile profile)
+        private async Task<OperationResult> LinkCustomPathsAsync(GameInstance instance, Profile profile, List<Mod> resolvedMods)
         {
             foreach (var customPath in instance.CustomPaths)
             {
@@ -262,7 +261,11 @@ namespace reflict_mod_manager.ViewModels
                     return attachResult;
             }
 
-            return await _pathMappingService.RelinkActiveProfileAsync(instance, profile);
+            var relinkResult = await _pathMappingService.RelinkActiveProfileAsync(instance, profile);
+            if (!relinkResult.Success)
+                return relinkResult;
+
+            return await _pathMappingService.ApplyModOverlayAsync(instance, profile, resolvedMods);
         }
 
         /// <summary>
@@ -283,8 +286,15 @@ namespace reflict_mod_manager.ViewModels
                 return;
 
             var launchResult = GameLauncher.Launch(SelectedInstance, gameInstallationPath);
-            if (!launchResult.Success)
-                PlayError = launchResult.ErrorMessage;
+            if (launchResult.Success)
+            {
+                _logger.LogInformation("Launched {GameName} from profile '{ProfileName}' at {GameInstallationPath}",
+                    GameName, SelectedProfile?.ProfileName, gameInstallationPath);
+                return;
+            }
+
+            _logger.LogWarning("Failed to launch {GameName} ({ErrorType}): {ErrorMessage}", GameName, launchResult.ErrorType, launchResult.ErrorMessage);
+            PlayError = launchResult.ErrorMessage;
         }
 
         // ---- Mods Tab ----
@@ -299,6 +309,23 @@ namespace reflict_mod_manager.ViewModels
 
         [ObservableProperty]
         public partial string? ModsError { get; set; }
+
+        /// <summary>
+        /// Kept here so when returning from the mod details subtab,
+        /// the user sees the same tab they were on before, instead of the first one.
+        /// </summary>
+        [ObservableProperty]
+        public partial int SelectedTabIndex { get; set; }
+
+        /// <summary>Opens the mod's details page.</summary>
+        [RelayCommand]
+        private void OpenModDetails(ModRowViewModel? row)
+        {
+            if (row is null)
+                return;
+
+            _navigation.NavigateTo(new ModDetailsViewModel(this, row, _navigation));
+        }
 
         /// <summary>
         /// Mods already in the game's shared library that aren't in the selected profile's
@@ -368,29 +395,20 @@ namespace reflict_mod_manager.ViewModels
         }
 
         /// <summary>
-        /// Recomputes per-row conflict labels from every currently-enabled mod, most to least prioritary.
+        /// Recomputes each row's conflicts from every currently-enabled mod
         /// </summary>
         private void RefreshConflicts()
         {
             var enabledModsInOrder = Mods.Where(row => row.IsEnabled).Select(row => row.Mod).ToList();
             var conflicts = _conflictDetectionService.DetectConflicts(enabledModsInOrder);
+            var usesPriorityOrder = Entry.ConfResolutionMode == ConflictResolutionMode.PriorityOrder;
+
+            var conflictsByModId = conflicts
+                .SelectMany(conflict => conflict.ConflictingModIds, (conflict, modId) => (modId, conflict))
+                .ToLookup(pair => pair.modId, pair => pair.conflict);
 
             foreach (var row in Mods)
-                row.ConflictLabel = "";
-
-            foreach (var conflict in conflicts)
-            {
-                foreach (var modId in conflict.ConflictingModIds)
-                {
-                    var row = Mods.FirstOrDefault(r => r.Mod.ModId == modId);
-                    if (row is null)
-                        continue;
-
-                    row.ConflictLabel = row.ConflictLabel.Length == 0
-                        ? $"conflicts on {conflict.RelativeFilePath}"
-                        : $"{row.ConflictLabel}; {conflict.RelativeFilePath}";
-                }
-            }
+                row.SetConflicts(conflictsByModId[row.Mod.ModId].ToList(), usesPriorityOrder);
         }
 
         /// <summary>
@@ -504,6 +522,54 @@ namespace reflict_mod_manager.ViewModels
             SelectedMod = Mods.FirstOrDefault(m => m.Reference == row.Reference);
         }
 
+        // ---- Settings Tab ----
+
+        // One bool per RadioButton; unchecking the other one writes false, which is ignored.
+        public bool UsesBlockedStrategy
+        {
+            get => Entry.ConfResolutionMode == ConflictResolutionMode.Blocked;
+            set { if (value) SetConflictResolutionMode(ConflictResolutionMode.Blocked); }
+        }
+
+        public bool UsesPriorityOrderStrategy
+        {
+            get => Entry.ConfResolutionMode == ConflictResolutionMode.PriorityOrder;
+            set { if (value) SetConflictResolutionMode(ConflictResolutionMode.PriorityOrder); }
+        }
+
+        [ObservableProperty]
+        public partial string? ConflictStrategyError { get; set; }
+
+        /// <summary>
+        /// Saves the game's conflict resolution strategy
+        /// </summary>
+        private void SetConflictResolutionMode(ConflictResolutionMode mode)
+        {
+            if (Entry.ConfResolutionMode == mode)
+                return;
+
+            var result = _gameEntryService.UpdateConflictResolutionMode(Entry.Id, mode);
+            if (!result.Success)
+            {
+                ConflictStrategyError = $"Couldn't save the conflict strategy: {result.ErrorMessage}";
+
+                // Posted so the RadioButtons snap back after their own binding write has finished
+                Dispatcher.UIThread.Post(NotifyConflictStrategyChanged);
+                return;
+            }
+
+            Entry.ConfResolutionMode = mode;
+            ConflictStrategyError = null;
+            NotifyConflictStrategyChanged();
+            RefreshConflicts();
+        }
+
+        private void NotifyConflictStrategyChanged()
+        {
+            OnPropertyChanged(nameof(UsesBlockedStrategy));
+            OnPropertyChanged(nameof(UsesPriorityOrderStrategy));
+        }
+
         [ObservableProperty]
         public partial string? RemoveGameError { get; set; }
 
@@ -525,6 +591,28 @@ namespace reflict_mod_manager.ViewModels
         [RelayCommand]
         private async Task RemoveGame()
         {
+            if (!await ConfirmRemoveGameAsync())
+                return;
+
+            RemoveGameError = null;
+
+            // --- Refuse while the game runs, otherwise the removal could stop halfway on its open files ---
+            var runningExecutables = await Task.Run(FindRunningGameExecutables);
+            if (runningExecutables.Count > 0)
+            {
+                RemoveGameError = $"{GameName} is still running ({string.Join(", ", runningExecutables)}). Close it, then try again.";
+                return;
+            }
+
+            // --- Same for any other program holding a file in the game's library folder. Checked
+            // before restoring the PATHs, so a refusal leaves everything as it was ---
+            var inUseResult = await Task.Run(() => _gameEntryService.CheckGameFolderNotInUse(Entry.Id));
+            if (!inUseResult.Success)
+            {
+                RemoveGameError = inUseResult.ErrorMessage;
+                return;
+            }
+
             // --- Detach every instance's Custom PATHs first, so the user can still access them afterward ---
             foreach (var instance in Entry.Instances)
             {
@@ -537,17 +625,56 @@ namespace reflict_mod_manager.ViewModels
             }
 
             // --- Finally, remove the game entry itself from the mod manager's library ---
-            var result = _gameEntryService.RemoveGame(Entry.Id);
+            var result = await Task.Run(() => _gameEntryService.RemoveGame(Entry.Id));
             if (!result.Success)
             {
-                RemoveGameError = result.ErrorMessage;
-                return;
+                // A file locked right after the check above can still stop the deletion. 
+                // The manifest is deleted first, so only leftover files remain.
+                if (_gameEntryService.Load(Entry.Id) is not null)
+                {
+                    RemoveGameError = result.ErrorMessage;
+                    return;
+                }
+
+                await ShowMessage($"{GameName} was removed", result.ErrorMessage, Icon.Warning);
             }
 
             _navigation.NavigateTo(_home);
         }
 
+        /// <summary>
+        /// Lists the game's running executables, whether started through Reflict (from a profile's
+        /// GameInstallation/) or straight from one of the original installation folders.
+        /// </summary>
+        private List<string> FindRunningGameExecutables()
+        {
+            var folderPaths = Entry.Instances.Select(instance => instance.InstallationPath).ToList();
+
+            var gameFolderPath = _gameEntryService.FindGameFolderPath(Entry.Id);
+            if (gameFolderPath is not null)
+                folderPaths.Add(gameFolderPath);
+
+            return folderPaths
+                .SelectMany(GameLauncher.FindProcessesRunningFrom)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        /// <summary>
+        /// Asks before removing, since it can't be undone and the PATHs lose ALL changes made while
+        /// playing through Reflict.
+        /// </summary>
+        private Task<bool> ConfirmRemoveGameAsync() =>
+            Dialogs.ConfirmAsync(
+                $"Remove {GameName}?",
+                $"Reflict will put {GameName}'s external folders (Custom PATHs) back the way they were " +
+                "before you registered it, then delete everything it keeps for this game " +
+                "(profiles, saves and settings changed while playing through them, and the imported mods).\n\n" +
+                "The original installation folder will remain untouched. This can't be undone.",
+                "Remove",
+                Icon.Warning);
+
         private static Task ShowMessage(string title, string message, Icon icon) =>
-            MessageBoxManager.GetMessageBoxStandard(title, message, ButtonEnum.Ok, icon).ShowAsync();
+            Dialogs.ShowMessageAsync(title, message, icon);
     }
 }

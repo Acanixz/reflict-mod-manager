@@ -24,6 +24,10 @@ namespace reflict_mod_manager.Services
         /// <summary>Loads every registered game, skipping manifests that are missing or malformed.</summary>
         List<GameEntry> LoadAll();
 
+        /// <summary>Loads a single registered game from its manifest on disk.</summary>
+        /// <returns>Null if no game with this Id is registered or its manifest can't be read.</returns>
+        GameEntry? Load(string gameId);
+
         /// <summary>
         /// Registers another physical installation (e.g. a Steam copy vs. a CD copy) of an
         /// already-catalogued game, so it shares that catalog entry's Mods/ library instead of
@@ -35,8 +39,15 @@ namespace reflict_mod_manager.Services
         /// Removes a game from the library.
         /// Every registered installation, their profiles, and the shared Mods/ library.
         /// This returns the game back to a state before Reflict registered it.
+        /// The manifest is deleted first, so a failure afterwards still leaves the game out of the library
+        /// (only leftover files remain, and the error says where).
         /// </summary>
         OperationResult RemoveGame(string gameId);
+
+        /// <summary>
+        /// Checks that no program holds a file open in the game's library folder, by renaming the folder and back.
+        /// </summary>
+        OperationResult CheckGameFolderNotInUse(string gameId);
 
         /// <summary>Resolves a registered game's on-disk folder (Games/{CATALOG_FOLDER}/) from its Id.</summary>
         /// <returns>Null if no game with this Id is registered.</returns>
@@ -47,5 +58,11 @@ namespace reflict_mod_manager.Services
         /// LastCompiledAt/Conflicts after <see cref="ICompilationService.CompileAsync"/>).
         /// </summary>
         OperationResult UpdateInstance(string gameId, GameInstance instance);
+
+        /// <summary>
+        /// Saves the game's conflict resolution strategy.
+        /// Only this field is written, the rest of the manifest is kept as it is on disk.
+        /// </summary>
+        OperationResult UpdateConflictResolutionMode(string gameId, ConflictResolutionMode mode);
     }
 }

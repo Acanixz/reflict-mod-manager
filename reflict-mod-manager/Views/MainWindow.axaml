@@ -13,17 +13,17 @@
         Icon="/Assets/Icon.ico"
         Title="Reflict">
 
-    <Grid ColumnDefinitions="220,*" Background="#f8f8f8">
+    <Grid ColumnDefinitions="220,*" Background="{DynamicResource ReflictContentBackgroundBrush}">
 
         <!-- ===== Sidebar ===== -->
-        <Border Grid.Column="0" BorderThickness="0,0,1,0" BorderBrush="#ACA899">
-        <Grid Background="#F1EEE3" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+        <Border Grid.Column="0" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource ReflictSidebarBorderBrush}">
+        <Grid Background="{DynamicResource ReflictSidebarBackgroundBrush}" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
 
             <!-- Logo -->
             <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="16,16,16,8">
                 <Image Source="/Assets/Icon.png" Width="36" Height="36" RenderOptions.BitmapInterpolationMode="None"/>
                 <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="Reflict" FontSize="18" FontWeight="Bold" Foreground="#2A3E9C"/>
+                    <TextBlock Text="Reflict" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource ReflictAccentTextBrush}"/>
                     <TextBlock Text="{Binding Library.Count, StringFormat='{}{0} games'}" FontSize="11" Opacity="0.7"/>
                 </StackPanel>
             </StackPanel>
@@ -87,7 +87,7 @@
             </ListBox>
 
             <!-- Footer -->
-            <Border Grid.Row="5" BorderThickness="0,1,0,0" BorderBrush="#D8D3C2" Padding="10">
+            <Border Grid.Row="5" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ReflictSeparatorBrush}" Padding="10">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="11" Opacity="0.7"
                                Text="{Binding ProgramVersion, StringFormat='Reflict · {0}'}"/>

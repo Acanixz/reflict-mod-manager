@@ -4,7 +4,7 @@ namespace reflict_mod_manager.Models
 {
     /// <summary>
     /// Records that two or more enabled mods claim the same file at compile time.
-    /// Kept in Profile.Conflicts even after resolution for auditability.
+    /// Kept in Profile.Conflicts even when resolved by priority order.
     /// </summary>
     public class ConflictReport
     {

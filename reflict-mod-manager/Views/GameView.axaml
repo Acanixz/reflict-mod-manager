@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -18,9 +18,19 @@
                 <TextBlock Text="GAME THUMBNAIL" Foreground="White" Opacity="0.4" FontSize="11"
                            HorizontalAlignment="Center" VerticalAlignment="Center"
                            IsVisible="{Binding ThumbnailPath, Converter={x:Static conv:StringConverters.IsNullOrEmpty}}"/>
+                <!-- Dark Scrim to ensure text readability -->
+                <Border CornerRadius="4" IsVisible="{Binding ThumbnailPath, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                            <GradientStop Offset="0" Color="#00000000"/>
+                            <GradientStop Offset="0.4" Color="#00000000"/>
+                            <GradientStop Offset="1" Color="#B3000000"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
                 <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Bottom" Margin="12,0,12,10">
                     <Grid Grid.Column="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,12,0">
-                        <TextBlock Grid.Column="0" Text="{Binding GameName}" Foreground="White" FontSize="20" FontWeight="Bold"
+                        <TextBlock Grid.Column="0" Classes="over-image" Text="{Binding GameName}" Foreground="White" FontSize="20" FontWeight="Bold"
                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GameName}"/>
                         <Border Grid.Column="1" Margin="8,0,0,0" Background="#C0392B" CornerRadius="3" Padding="6,2" VerticalAlignment="Center" IsVisible="{Binding IsInstallationMissing}">
                             <TextBlock Text="Game folder missing" Foreground="White" FontSize="10" FontWeight="Bold"/>
@@ -29,30 +39,31 @@
                             <TextBlock Text="Not set up yet" Foreground="White" FontSize="10" FontWeight="Bold"/>
                         </Border>
                     </Grid>
-                    <TextBlock Grid.Column="1" Text="{Binding InstallationPath}" Foreground="White" Opacity="0.7" FontSize="11"
+                    <TextBlock Grid.Column="1" Classes="over-image" Text="{Binding InstallationPath}" Foreground="White" Opacity="0.85" FontSize="11"
                                VerticalAlignment="Bottom" MaxWidth="260" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding InstallationPath}"/>
                 </Grid>
             </Grid>
         </Border>
 
-        <TabControl Grid.Row="1">
+        <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
 
             <!-- ===== Play ===== -->
             <TabItem Header="Play">
+              <ScrollViewer>
               <Grid>
 
                 <!-- ===== State 1: installation folder missing ===== -->
                 <StackPanel IsVisible="{Binding IsInstallationMissing}" Margin="0,16" Spacing="14" MaxWidth="560" HorizontalAlignment="Left">
-                    <Border BorderThickness="1" BorderBrush="#E0A0A0" Background="#FBEFEF" CornerRadius="4" Padding="14">
+                    <Border BorderThickness="1" BorderBrush="{DynamicResource ReflictDangerPanelBorderBrush}" Background="{DynamicResource ReflictDangerPanelBackgroundBrush}" CornerRadius="4" Padding="14">
                         <StackPanel Spacing="6">
                             <TextBlock Text="{Binding MissingFolderTitle}" FontWeight="Bold"/>
                             <TextBlock Text="{Binding MissingFolderMessage}" TextWrapping="Wrap" FontSize="12" Opacity="0.85"/>
                         </StackPanel>
                     </Border>
 
-                    <Border BorderThickness="1" BorderBrush="#C9C3AE" CornerRadius="4" Padding="14">
+                    <Border BorderThickness="1" BorderBrush="{DynamicResource ReflictCardBorderBrush}" CornerRadius="4" Padding="14">
                         <StackPanel Spacing="4">
-                            <TextBlock Text="Nothing is lost" FontWeight="Bold" Foreground="#2A3E9C"/>
+                            <TextBlock Text="Nothing is lost" FontWeight="Bold" Foreground="{DynamicResource ReflictAccentTextBrush}"/>
                             <TextBlock Text="{Binding SafeProfileCount, StringFormat='{}{0} profile(s) for this installation are safe in Reflict storage.'}"
                                        FontSize="12"/>
                             <TextBlock Text="Point Reflict back at the folder, or remove the game if it's gone for good." FontSize="12" Opacity="0.85"/>
@@ -67,7 +78,7 @@
                         </Border>
                         <Button Content="Remove from library" Command="{Binding RemoveGameCommand}"/>
                     </StackPanel>
-                    <TextBlock Text="{Binding RemoveGameError}" Foreground="DarkRed" TextWrapping="Wrap" FontSize="11"
+                    <TextBlock Text="{Binding RemoveGameError}" Foreground="{DynamicResource ReflictErrorTextBrush}" TextWrapping="Wrap" FontSize="11"
                                IsVisible="{Binding RemoveGameError, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
                 </StackPanel>
 
@@ -77,9 +88,9 @@
                     <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.85"
                                Text="Reflict creates shortcuts to the game and custom PATHs in a unique folder. The game keeps working exactly as before, these shortcuts just point to whichever profile is active."/>
 
-                    <Border BorderThickness="1" BorderBrush="#C9C3AE" CornerRadius="4">
+                    <Border BorderThickness="1" BorderBrush="{DynamicResource ReflictCardBorderBrush}" CornerRadius="4">
                         <StackPanel>
-                            <Grid ColumnDefinitions="110,*,140" Background="#F1EEE3">
+                            <Grid ColumnDefinitions="110,*,140" Background="{DynamicResource ReflictTableHeaderBrush}">
                                 <TextBlock Grid.Column="0" Text="Type" FontWeight="Bold" FontSize="11" Padding="8,6"/>
                                 <TextBlock Grid.Column="1" Text="Folder that becomes a shortcut" FontWeight="Bold" FontSize="11" Padding="8,6"/>
                                 <TextBlock Grid.Column="2" Text="Classification" FontWeight="Bold" FontSize="11" Padding="8,6"/>
@@ -122,13 +133,15 @@
                                    FontSize="11" Opacity="0.7" VerticalAlignment="Center" TextWrapping="Wrap"/>
                     </StackPanel>
 
-                    <Border BorderThickness="1" BorderBrush="#D9C98A" Background="#FDF6E3" CornerRadius="4" Padding="14">
+                    <Border BorderThickness="1" BorderBrush="{DynamicResource ReflictNoticePanelBorderBrush}" Background="{DynamicResource ReflictNoticePanelBackgroundBrush}" CornerRadius="4" Padding="14">
                         <StackPanel Spacing="8">
                             <TextBlock Text="Read this before you continue" FontWeight="Bold"/>
                             <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.9"
                                        Text="Once set up, Reflict's shortcuts point into this game's install folder, do not delete or move Reflict's own folders by hand. If you ever want the original folder back, use Settings → Remove from library instead."/>
-                            <CheckBox Content="I understand. I'll use Remove from library if I want the original folders back, not delete Reflict's folders by hand."
-                                      IsChecked="{Binding AcknowledgedUnlinkWarning}"/>
+                            <CheckBox IsChecked="{Binding AcknowledgedUnlinkWarning}" HorizontalAlignment="Stretch">
+                                <TextBlock Text="I understand. I'll use \'Remove from library\' if I want the original folders back, not delete the folders by hand."
+                                           TextWrapping="Wrap"/>
+                            </CheckBox>
                         </StackPanel>
                     </Border>
 
@@ -138,7 +151,7 @@
                         <TextBlock Text="Creates a first profile called &quot;Vanilla&quot;." FontSize="11" Opacity="0.7" VerticalAlignment="Center"/>
                     </StackPanel>
                     <TextBlock Text="Compiling..." FontSize="11" Opacity="0.7" IsVisible="{Binding IsCompiling}"/>
-                    <TextBlock Text="{Binding PlayError}" Foreground="DarkRed" TextWrapping="Wrap" FontSize="11"
+                    <TextBlock Text="{Binding PlayError}" Foreground="{DynamicResource ReflictErrorTextBrush}" TextWrapping="Wrap" FontSize="11"
                                IsVisible="{Binding PlayError, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
                 </StackPanel>
 
@@ -175,10 +188,11 @@
                         <TextBlock Text="{Binding GameName, StringFormat='Play {0}'}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding GameName}"/>
                     </Button>
                     <TextBlock Text="Compiling..." FontSize="11" Opacity="0.7" IsVisible="{Binding IsCompiling}"/>
-                    <TextBlock Text="{Binding PlayError}" Foreground="DarkRed" TextWrapping="Wrap" FontSize="11"
+                    <TextBlock Text="{Binding PlayError}" Foreground="{DynamicResource ReflictErrorTextBrush}" TextWrapping="Wrap" FontSize="11"
                                IsVisible="{Binding PlayError, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
                 </StackPanel>
               </Grid>
+              </ScrollViewer>
             </TabItem>
 
             <!-- ===== Profiles ===== -->
@@ -232,13 +246,13 @@
                         <TextBlock Text="Importing..." VerticalAlignment="Center" FontSize="11" Opacity="0.7" IsVisible="{Binding IsImportingMod}"/>
                     </StackPanel>
 
-                    <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Text="{Binding ModsError}" Foreground="DarkRed"
+                    <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Text="{Binding ModsError}" Foreground="{DynamicResource ReflictErrorTextBrush}"
                                TextWrapping="Wrap" FontSize="11" Margin="0,0,0,8"
                                IsVisible="{Binding ModsError, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
 
-                    <Border Grid.Row="2" Grid.Column="0" BorderThickness="1" BorderBrush="#C9C3AE">
+                    <Border Grid.Row="2" Grid.Column="0" BorderThickness="1" BorderBrush="{DynamicResource ReflictCardBorderBrush}">
                         <Grid RowDefinitions="Auto,*">
-                            <Grid Grid.Row="0" ColumnDefinitions="28,*,70,50" Background="#F1EEE3">
+                            <Grid Grid.Row="0" ColumnDefinitions="28,*,70,50" Background="{DynamicResource ReflictTableHeaderBrush}">
                                 <TextBlock Grid.Column="1" Text="Mod" FontWeight="Bold" FontSize="11" Padding="6,4"/>
                                 <TextBlock Grid.Column="2" Text="Version" FontWeight="Bold" FontSize="11" Padding="6,4"/>
                                 <TextBlock Grid.Column="3" Text="Files" FontWeight="Bold" FontSize="11" Padding="6,4"/>
@@ -250,7 +264,8 @@
                                             <CheckBox Grid.Column="0" IsChecked="{Binding IsEnabled}"/>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{Binding ConflictLabel}" Foreground="DarkRed" FontSize="10" TextTrimming="CharacterEllipsis"
+                                                <TextBlock Text="{Binding ConflictLabel}" Foreground="{DynamicResource ReflictErrorTextBrush}" FontSize="10" TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="Open Details to see each file."
                                                            IsVisible="{Binding ConflictLabel, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
                                             </StackPanel>
                                             <TextBlock Grid.Column="2" Text="{Binding Version}" VerticalAlignment="Center"/>
@@ -271,15 +286,8 @@
                         </StackPanel>
                         <Button Content="Remove from profile" Command="{Binding RemoveModReferenceCommand}" CommandParameter="{Binding SelectedMod}"
                                 IsEnabled="{Binding SelectedMod, Converter={x:Static conv:ObjectConverters.IsNotNull}}" HorizontalAlignment="Stretch"/>
-
-                        <StackPanel Spacing="6" Margin="0,10,0,0"
-                                    IsVisible="{Binding SelectedMod, Converter={x:Static conv:ObjectConverters.IsNotNull}}">
-                            <TextBlock Text="{Binding SelectedMod.Name}" FontWeight="Bold" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding SelectedMod.Mod.Author, StringFormat='by {0}'}" FontSize="11" Opacity="0.7"/>
-                            <TextBlock Text="{Binding SelectedMod.Version, StringFormat='Version {0}'}" FontSize="11"/>
-                            <TextBlock Text="{Binding SelectedMod.FileCount, StringFormat='{}{0} files'}" FontSize="11"/>
-                            <TextBlock Text="{Binding SelectedMod.Mod.InstalledPath}" FontSize="10" Opacity="0.6" TextWrapping="Wrap"/>
-                        </StackPanel>
+                        <Button Content="Details..." Command="{Binding OpenModDetailsCommand}" CommandParameter="{Binding SelectedMod}"
+                                IsEnabled="{Binding SelectedMod, Converter={x:Static conv:ObjectConverters.IsNotNull}}" HorizontalAlignment="Stretch"/>
                     </StackPanel>
                 </Grid>
             </TabItem>
@@ -303,6 +311,30 @@
                                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Executable:" Margin="0,0,8,0"/>
                                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ExecutablePath}" TextTrimming="CharacterEllipsis"/>
                             </Grid>
+                        </StackPanel>
+
+                        <StackPanel>
+                            <TextBlock Text="Mod conflicts" Classes="section-title"/>
+                            <TextBlock Text="What happens when two enabled mods include the same file. Applies to every installation and profile of this game."
+                                       FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,6,0,6"/>
+                            <StackPanel Spacing="6">
+                                <RadioButton IsChecked="{Binding UsesBlockedStrategy, Mode=TwoWay}">
+                                    <StackPanel>
+                                        <TextBlock Text="Block (default)"/>
+                                        <TextBlock Text="Don't compile until the conflict is solved by disabling or removing one of the mods."
+                                                   FontSize="11" Opacity="0.7" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton IsChecked="{Binding UsesPriorityOrderStrategy, Mode=TwoWay}">
+                                    <StackPanel>
+                                        <TextBlock Text="Priority order"/>
+                                        <TextBlock Text="Compile anyway. The file from the mod higher in the list wins."
+                                                   FontSize="11" Opacity="0.7" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </RadioButton>
+                            </StackPanel>
+                            <TextBlock Text="{Binding ConflictStrategyError}" Foreground="{DynamicResource ReflictErrorTextBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0"
+                                       IsVisible="{Binding ConflictStrategyError, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
                         </StackPanel>
 
                         <StackPanel>
@@ -337,13 +369,13 @@
                             <Button Content="Add another installation..." Command="{Binding AddInstallationCommand}" Margin="0,8,0,0" HorizontalAlignment="Left"/>
                         </StackPanel>
 
-                        <Border BorderThickness="1" BorderBrush="#E0A0A0" Background="#FBEFEF" CornerRadius="4" Padding="14">
+                        <Border BorderThickness="1" BorderBrush="{DynamicResource ReflictDangerPanelBorderBrush}" Background="{DynamicResource ReflictDangerPanelBackgroundBrush}" CornerRadius="4" Padding="14">
                             <StackPanel Spacing="8">
                                 <TextBlock Text="Remove from library" FontWeight="Bold"/>
                                 <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.85"
-                                           Text="Puts the real folders back and removes Reflict's shortcuts, in one step. All installations, profiles, and mods configured here are lost — this can't be undone."/>
+                                           Text="Puts the real folders back and removes Reflict's shortcuts."/>
                                 <Button Content="Remove from library" Command="{Binding RemoveGameCommand}" HorizontalAlignment="Left"/>
-                                <TextBlock Text="{Binding RemoveGameError}" Foreground="DarkRed" TextWrapping="Wrap"
+                                <TextBlock Text="{Binding RemoveGameError}" Foreground="{DynamicResource ReflictErrorTextBrush}" TextWrapping="Wrap"
                                            IsVisible="{Binding RemoveGameError, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
                             </StackPanel>
                         </Border>

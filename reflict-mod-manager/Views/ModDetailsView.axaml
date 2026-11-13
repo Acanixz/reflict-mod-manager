@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:reflict_mod_manager.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="750" d:DesignHeight="550"
+             x:Class="reflict_mod_manager.Views.ModDetailsView"
+             x:DataType="vm:ModDetailsViewModel">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*">
+
+        <Button Grid.Row="0" Command="{Binding BackCommand}" HorizontalAlignment="Left">
+            <TextBlock Text="{Binding GameName, StringFormat='← Back to {0}'}" TextTrimming="CharacterEllipsis" MaxWidth="400"/>
+        </Button>
+
+        <StackPanel Grid.Row="1" Margin="0,12,0,0">
+            <TextBlock Text="{Binding Name}" Classes="title" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
+            <TextBlock Classes="subtitle">
+                <TextBlock.Text>
+                    <MultiBinding StringFormat="{}by {0} · Version {1}">
+                        <Binding Path="Author"/>
+                        <Binding Path="Version"/>
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+        </StackPanel>
+
+        <!-- ===== Details ===== -->
+        <StackPanel Grid.Row="2" Margin="0,16,0,0">
+            <TextBlock Text="Details" Classes="section-title"/>
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4" Margin="0,8,0,0">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Status" Opacity="0.7"/>
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding StatusText}"/>
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Load order" Opacity="0.7"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LoadOrderText}"
+                           ToolTip.Tip="Position in this profile's list. Mods higher in the list have priority."/>
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Files" Opacity="0.7"/>
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding FileCount}"/>
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Stored in" Opacity="0.7"/>
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding InstalledPath}" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding InstalledPath}"/>
+            </Grid>
+        </StackPanel>
+
+        <!-- ===== Conflicts ===== -->
+        <Grid Grid.Row="3" RowDefinitions="Auto,Auto,*" Margin="0,20,0,0">
+            <TextBlock Grid.Row="0" Text="Conflicts" Classes="section-title"/>
+            <TextBlock Grid.Row="1" Text="{Binding ConflictsSummary}" TextWrapping="Wrap" FontSize="12" Opacity="0.85" Margin="0,6,0,8"/>
+
+            <Border Grid.Row="2" BorderThickness="1" BorderBrush="{DynamicResource ReflictCardBorderBrush}" IsVisible="{Binding HasConflicts}">
+                <Grid RowDefinitions="Auto,*">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,180,130" Background="{DynamicResource ReflictTableHeaderBrush}">
+                        <TextBlock Grid.Column="0" Text="File" FontWeight="Bold" FontSize="11" Padding="6,4"/>
+                        <TextBlock Grid.Column="1" Text="Also in" FontWeight="Bold" FontSize="11" Padding="6,4"/>
+                        <TextBlock Grid.Column="2" Text="Result" FontWeight="Bold" FontSize="11" Padding="6,4"/>
+                    </Grid>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Conflicts}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="vm:ModConflictRow">
+                                <Grid ColumnDefinitions="*,180,130">
+                                    <TextBlock Grid.Column="0" Text="{Binding FilePath}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FilePath}" Margin="0,0,6,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding OtherMods}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding OtherMods}" Margin="0,0,6,0"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Result}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Result}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

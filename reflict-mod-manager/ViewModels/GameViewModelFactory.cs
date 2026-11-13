@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using reflict_mod_manager.Models;
 using reflict_mod_manager.Services;
 using System;
@@ -17,6 +18,8 @@ namespace reflict_mod_manager.ViewModels
     /// <param name="filePickerService"></param>
     /// <param name="navigation"></param>
     /// <param name="createHome"></param>
+    /// <param name="createAddGameViewModel"></param>
+    /// <param name="gameViewModelLogger"></param>
     public class GameViewModelFactory(
         IGameEntryService gameEntryService,
         ICompilationService compilationService,
@@ -26,16 +29,20 @@ namespace reflict_mod_manager.ViewModels
         IFilePickerService filePickerService,
         INavigationService navigation,
         Func<HomeViewModel> createHome,
-        Func<AddGameViewModel> createAddGameViewModel) : IGameViewModelFactory
+        Func<AddGameViewModel> createAddGameViewModel,
+        ILogger<GameViewModel> gameViewModelLogger) : IGameViewModelFactory
     {
         /// <summary>
         /// Creates a new <see cref="GameViewModel"/> for the specified <see cref="GameEntry"/>.
-        /// Check class summary for why this is a factory rather than a service.
+        /// NOTE 1: Check class summary for why this is a factory rather than a service.
+        /// NOTE 2: The page is built from the game's manifest on disk, not from 
+        /// <paramref name="entry"/> itself to prevent diverging states in UI and on disk.
         /// </summary>
-        /// <param name="entry"></param>
+        /// <param name="entry">Identifies the game; only used as-is if its manifest can't be read.</param>
         /// <returns>a new GameViewModel instance</returns>
         public GameViewModel Create(GameEntry entry) =>
-            new(entry, gameEntryService, compilationService, pathMappingService, modLibraryService, conflictDetectionService,
-                filePickerService, navigation, createHome(), createAddGameViewModel);
+            new(gameEntryService.Load(entry.Id) ?? entry, gameEntryService, compilationService, pathMappingService,
+                modLibraryService, conflictDetectionService, filePickerService, navigation, createHome(),
+                createAddGameViewModel, gameViewModelLogger);
     }
 }

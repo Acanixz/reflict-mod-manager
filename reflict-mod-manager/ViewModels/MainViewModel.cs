@@ -126,10 +126,16 @@ namespace reflict_mod_manager.ViewModels
         /// <summary>
         /// Keeps the library selection in sync with the current page.
         /// Non-library pages (eg. Home, Settings, Help) will clear the selection.
+        /// NOTE: mod details page still belongs to its game, so the game stays highlighted.
         /// </summary>
         private void SyncSelectedLibraryEntryWithCurrentPage()
         {
-            var gameId = (CurrentPage as GameViewModel)?.Entry.Id;
+            var gameId = CurrentPage switch
+            {
+                GameViewModel game => game.Entry.Id,
+                ModDetailsViewModel modDetails => modDetails.Game.Entry.Id,
+                _ => null
+            };
             SelectedLibraryEntry = gameId is null ? null : Library.FirstOrDefault(e => e.Id == gameId);
         }
     }

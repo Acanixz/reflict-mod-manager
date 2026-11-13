@@ -1,7 +1,10 @@
+using System.Reflection;
+
 namespace reflict_mod_manager
 {
     internal static class AppInfo
     {
-        public const string ProgramVersion = "0.1.0";
+        public static string ProgramVersion { get; } =
+            typeof(AppInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
     }
 }

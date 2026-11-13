@@ -35,7 +35,7 @@ namespace reflict_mod_manager.ViewModels
         [
             new HelpTopic(
                 "What does Reflict do to my game folder?",
-                "Reflict creates a new folder for each profile, then creates shortcuts (symlinks) to the game files. " +
+                "Reflict creates a new folder for each profile, then fills it with hardlinks to the game files (see \"What are hardlinks?\"). " +
                 "So you can have different copies of the game with different mods installed, all without touching the original game folder."),
             new HelpTopic(
                 "Which mod wins when two mods change the same file?",
@@ -51,9 +51,10 @@ namespace reflict_mod_manager.ViewModels
                 "starting point."),
             new HelpTopic(
                 "Where are my saves stored?",
-                "All of your data is stored in the Profiles folder inside Reflict's installation. " +
-                "Each profile has its own save folder, so you can have different saves for different profiles. " +
-                "If you want to back up your saves, just copy the Profiles folder somewhere safe."),
+                "Each profile keeps its own copy of the game's Custom PATHs (the save and settings folders declared when the game was added), " +
+                "inside Reflict's folder at Games\\<game>\\Instances\\<installation>\\Profiles\\<profile>\\PATHs. " +
+                "The original folder becomes a shortcut (symlink) to the active profile's copy, so the game still finds its saves where it expects them. " +
+                "If you want to back up your saves, copy the profile's PATHs folder somewhere safe."),
             new HelpTopic(
                 "I moved/uninstalled my game, now Reflict is broken. What do I do?",
                 "Reflict will show a recovery screen for games with a missing folder." +
@@ -74,8 +75,8 @@ namespace reflict_mod_manager.ViewModels
                 "Remove each game from your library first, from that game's Settings tab. Removing a " +
                 "game puts its real folders back and deletes Reflict's shortcuts in the same step, so " +
                 "once every game is removed, it's safe to delete Reflict's own folder. Note that " +
-                "removing a game loses any profiles and mods you'd set up for it — only the original, " +
-                "untouched installation survives.")
+                "removing a game loses any profiles and mods you'd set up for it, reverting it back to the original, " +
+                "untouched installation.")
         ];
     }
 }

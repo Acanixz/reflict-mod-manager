@@ -1,8 +1,6 @@
-using Avalonia.Platform.Storage;
+﻿using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using MessageBox.Avalonia.Enums;
-using MsBox.Avalonia;
 using MsBox.Avalonia.Enums;
 using reflict_mod_manager.Helpers;
 using reflict_mod_manager.Models;
@@ -22,6 +20,7 @@ namespace reflict_mod_manager.ViewModels
     {
         private readonly IFilePickerService _filePickerService;
         private readonly IGameEntryService _gameEntryService;
+        private readonly ILinkService _linkService;
         private readonly INavigationService _navigation;
         private readonly HomeViewModel _home;
         private readonly IGameViewModelFactory _gameViewModelFactory;
@@ -29,12 +28,14 @@ namespace reflict_mod_manager.ViewModels
         public AddGameViewModel(
             IFilePickerService filePickerService,
             IGameEntryService gameEntryService,
+            ILinkService linkService,
             INavigationService navigation,
             HomeViewModel home,
             IGameViewModelFactory gameViewModelFactory)
         {
             _filePickerService = filePickerService;
             _gameEntryService = gameEntryService;
+            _linkService = linkService;
             _navigation = navigation;
             _home = home;
             _gameViewModelFactory = gameViewModelFactory;
@@ -72,11 +73,61 @@ namespace reflict_mod_manager.ViewModels
         [ObservableProperty]
         public partial string ThumbnailPath { get; set; } = "";
 
+        /// <summary>
+        /// Is the icon taken from the executable rather than picked by the user
+        /// </summary>
+        [ObservableProperty]
+        public partial bool IsIconFromExecutable { get; set; }
+
         [RelayCommand]
         private async Task BrowseIcon()
         {
             var path = await _filePickerService.BrowseImageAsync();
-            if (path is not null) IconPath = path;
+            if (path is null) return;
+
+            ClearExecutableIcon();
+            IconPath = path;
+        }
+
+        /// <summary>
+        /// New games only: an installation added to an existing game keeps that game's icon.
+        /// </summary>
+        private bool CanUseExecutableIcon => IsNewGame && (string.IsNullOrEmpty(IconPath) || IsIconFromExecutable);
+
+        /// <summary>
+        /// Uses the executable's own icon while the user hasn't picked one, but selected an executable.
+        /// </summary>
+        private async Task UseExecutableIconAsync(string executablePath)
+        {
+            if (!CanUseExecutableIcon)
+                return;
+
+            var extractedPath = await Task.Run(() => ExecutableIcon.ExtractToTempFile(executablePath));
+
+            // The user may have picked an icon or another executable in the meantime
+            if (!CanUseExecutableIcon || ExecutablePath != executablePath)
+            {
+                ExecutableIcon.DeleteTempFile(extractedPath);
+                return;
+            }
+
+            ClearExecutableIcon();
+            if (extractedPath is null)
+                return;
+
+            IconPath = extractedPath;
+            IsIconFromExecutable = true;
+        }
+
+        /// <summary>Drops an icon taken from the executable, deleting its temporary file; a picked one stays.</summary>
+        private void ClearExecutableIcon()
+        {
+            if (!IsIconFromExecutable)
+                return;
+
+            ExecutableIcon.DeleteTempFile(IconPath);
+            IconPath = "";
+            IsIconFromExecutable = false;
         }
 
         [RelayCommand]
@@ -90,6 +141,7 @@ namespace reflict_mod_manager.ViewModels
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(ExecutablePathDisplay))]
         [NotifyPropertyChangedFor(nameof(ValidationMessage))]
+        [NotifyPropertyChangedFor(nameof(VolumeWarning))]
         [NotifyCanExecuteChangedFor(nameof(BrowseExecutablePathCommand))]
         [NotifyCanExecuteChangedFor(nameof(BrowseCustomPathCommand))]
         [NotifyCanExecuteChangedFor(nameof(BrowseExcludedFolderCommand))]
@@ -117,7 +169,45 @@ namespace reflict_mod_manager.ViewModels
             // re-validating each one is more expensive than just asking the user to re-add them.
             CustomPaths.Clear();
             ExcludedFolders.Clear();
+
+            DuplicateInstallationWarning = FindDuplicateInstallationWarning(value);
         }
+
+        /// <summary>
+        /// Warns, without blocking the registration, that this folder is already registered as some game's
+        /// installation. Refusing it outright is planned for TCC III.
+        /// </summary>
+        [ObservableProperty]
+        public partial string DuplicateInstallationWarning { get; set; } = "";
+
+        private string FindDuplicateInstallationWarning(string installationPath)
+        {
+            if (string.IsNullOrWhiteSpace(installationPath))
+                return "";
+
+            foreach (var game in _gameEntryService.LoadAll())
+            {
+                var instance = game.Instances.FirstOrDefault(i => PathHelper.PathsAreEqual(i.InstallationPath, installationPath));
+                if (instance is null)
+                    continue;
+
+                var label = string.IsNullOrWhiteSpace(instance.Label) ? "" : $" (\"{instance.Label}\")";
+                var registeredAs = game.Id == ExistingGame?.Id ? $"one of this game's installations{label}" : $"{game.Name}{label}";
+                return $"This folder is already registered as {registeredAs}. Registering it again is allowed, but it's usually a mistake!";
+            }
+
+            return "";
+        }
+
+        /// <summary>
+        /// Warns, without blocking the registration, that hard links can't reach an
+        /// installation on another volume, so compiling it will be refused.
+        /// </summary>
+        public string VolumeWarning =>
+            string.IsNullOrWhiteSpace(InstallationPath) || _linkService.IsSameVolume(InstallationPath, AppPaths.GamesFolderPath)
+                ? ""
+                : $"This folder is on a different drive than Reflict's library ({Path.GetPathRoot(AppPaths.GamesFolderPath)}). " +
+                  "You can register it, but you won't be able to play it until both are on the same drive.";
 
         // ---- Executable Path ----
         [ObservableProperty]
@@ -151,6 +241,13 @@ namespace reflict_mod_manager.ViewModels
             }
 
             ExecutablePath = path;
+            await UseExecutableIconAsync(path);
+        }
+
+        partial void OnExecutablePathChanged(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                ClearExecutableIcon();
         }
 
         // ---- Custom PATHs ----
@@ -175,16 +272,33 @@ namespace reflict_mod_manager.ViewModels
             // Resolve original path if the CustomPATH is a symlink from the sibling installation
             path = ResolveToSiblingExternalPath(path) ?? path;
 
-            if (PathHelper.IsPathInsideDirectory(InstallationPath, path) ||
-                PathHelper.IsPathInsideDirectory(path, InstallationPath) ||
-                PathHelper.PathsAreEqual(path, InstallationPath))
+            var error = ValidateCustomPath(path);
+            if (error is not null)
             {
-                await ShowMessage("Invalid path",
-                    "A custom PATH can't be the same as, contain, or be contained by the installation folder.", Icon.Warning);
+                await ShowMessage("Invalid path", error, Icon.Warning);
                 return;
             }
 
             CustomPathValue = path;
+        }
+
+        /// <summary>
+        /// Refuses folders Reflict must never replace with a link: a volume root, and
+        /// anything overlapping the installation or Reflict's own folder (library, logs, settings).
+        /// </summary>
+        /// <returns>The reason it's refused, or null if the path is acceptable.</returns>
+        private string? ValidateCustomPath(string path)
+        {
+            if (PathHelper.IsVolumeRoot(path))
+                return "A custom PATH can't be the root of a drive.";
+
+            if (PathHelper.PathsOverlap(path, InstallationPath))
+                return "A custom PATH can't be the same as, contain, or be contained by the game installation folder.";
+
+            if (PathHelper.PathsOverlap(path, AppPaths.RootPath))
+                return "A custom PATH can't be the same as, contain, or be contained by Reflict's own folder.";
+
+            return null;
         }
 
         /// <summary>
@@ -341,18 +455,28 @@ namespace reflict_mod_manager.ViewModels
 
             if (!result.Success)
             {
+                // Save doesn't return Conflict yet: an already-registered folder is only warned about for now
+                // (DuplicateInstallationWarning). Refusing it in Save and AddInstance is planned for TCC III.
                 var title = result.ErrorType == OperationErrorType.Conflict ? "Game already registered" : "Couldn't save this game";
                 await ShowMessage(title, result.ErrorMessage, Icon.Error);
                 return;
             }
 
+            // Save already copied it into the game's folder as icon.ico
+            if (IsIconFromExecutable)
+                ExecutableIcon.DeleteTempFile(IconPath);
+
             _navigation.NavigateTo(_gameViewModelFactory.Create(entry));
         }
 
         [RelayCommand]
-        private void Cancel() => _navigation.NavigateTo(_home);
+        private void Cancel()
+        {
+            ClearExecutableIcon();
+            _navigation.NavigateTo(_home);
+        }
 
         private static Task ShowMessage(string title, string message, Icon icon) =>
-            MessageBoxManager.GetMessageBoxStandard(title, message, ButtonEnum.Ok, icon).ShowAsync();
+            Dialogs.ShowMessageAsync(title, message, icon);
     }
 }

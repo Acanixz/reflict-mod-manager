@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using reflict_mod_manager.Helpers;
 using reflict_mod_manager.Models;
 using System;
 using System.IO;
@@ -40,15 +41,17 @@ namespace reflict_mod_manager.Services
             }
             catch (IOException ex)
             {
+                logger.LogWarning(ex, "Failed to read manifest at {ManifestPath}", manifestPath);
                 return OperationResult<T>.Fail(OperationErrorType.IOError, ex.Message);
             }
             catch (UnauthorizedAccessException ex)
             {
+                logger.LogWarning(ex, "Failed to read manifest at {ManifestPath}, access denied", manifestPath);
                 return OperationResult<T>.Fail(OperationErrorType.PermissionDenied, ex.Message);
             }
         }
 
-        private static OperationResult Write<T>(string manifestPath, T value)
+        private OperationResult Write<T>(string manifestPath, T value)
         {
             try
             {
@@ -57,15 +60,17 @@ namespace reflict_mod_manager.Services
                     Directory.CreateDirectory(directory);
 
                 var json = JsonSerializer.Serialize(value, SerializerOptions);
-                File.WriteAllText(manifestPath, json);
+                AtomicFile.WriteAllText(manifestPath, json);
                 return OperationResult.Ok();
             }
             catch (IOException ex)
             {
+                logger.LogWarning(ex, "Failed to write manifest at {ManifestPath}", manifestPath);
                 return OperationResult.Fail(OperationErrorType.IOError, ex.Message);
             }
             catch (UnauthorizedAccessException ex)
             {
+                logger.LogWarning(ex, "Failed to write manifest at {ManifestPath}, access denied", manifestPath);
                 return OperationResult.Fail(OperationErrorType.PermissionDenied, ex.Message);
             }
         }

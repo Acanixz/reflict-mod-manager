@@ -31,6 +31,18 @@ namespace reflict_mod_manager.Helpers
             return string.Equals(normA, normB, StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>Checks whether two paths are the same, or one of them contains the other.</summary>
+        public static bool PathsOverlap(string pathA, string pathB) =>
+            PathsAreEqual(pathA, pathB) || IsPathInsideDirectory(pathA, pathB) || IsPathInsideDirectory(pathB, pathA);
+
+        /// <summary>Checks whether <paramref name="path"/> is the root of a volume, e.g. "C:\" or "\\server\share".</summary>
+        public static bool IsVolumeRoot(string path)
+        {
+            var fullPath = Path.GetFullPath(path);
+            var root = Path.GetPathRoot(fullPath);
+            return !string.IsNullOrEmpty(root) && PathsAreEqual(fullPath, root);
+        }
+
         /// <summary>
         /// Resolves an asset path stored in a manifest (relative to the folder containing that
         /// manifest) into an absolute path. Leaves already-rooted paths and empty values untouched.
