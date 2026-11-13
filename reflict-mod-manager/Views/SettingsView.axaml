@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:reflict_mod_manager.ViewModels"
              xmlns:models="using:reflict_mod_manager.Models"
+             xmlns:conv="using:Avalonia.Data.Converters"
              mc:Ignorable="d" d:DesignWidth="750" d:DesignHeight="550"
              x:Class="reflict_mod_manager.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
@@ -54,11 +55,7 @@
 
                         <StackPanel Spacing="6">
                             <TextBlock Text="Playing" Classes="section-title"/>
-                            <TextBlock Text="Profile compilation coming soon."
-                                       FontSize="11" Opacity="0.7" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                            <CheckBox Content="Compile automatically when I press Play" IsChecked="{Binding CompileAutomaticallyOnPlay}"/>
                             <CheckBox Content="Minimize Reflict while a game is running" IsChecked="{Binding MinimizeWhilePlaying}"/>
-                            <CheckBox Content="Ask before launching with unresolved conflicts" IsChecked="{Binding AskBeforeLaunchingWithUnresolvedConflicts}"/>
                         </StackPanel>
                     </StackPanel>
                 </Grid>
@@ -74,6 +71,9 @@
         </TabControl>
 
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,12,0,0">
+            <TextBlock Grid.Column="0" Text="{Binding SaveError}" Foreground="{DynamicResource ReflictErrorTextBrush}"
+                       TextWrapping="Wrap" FontSize="11" VerticalAlignment="Center" Margin="0,0,12,0"
+                       IsVisible="{Binding SaveError, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
             <Button Grid.Column="1" Content="Restore defaults" Command="{Binding RestoreDefaultsCommand}"/>
             <Button Grid.Column="2" Content="Cancel" Command="{Binding CancelCommand}" Margin="8,0,0,0"/>
             <Button Grid.Column="3" Content="Apply" Command="{Binding ApplyCommand}" Margin="8,0,0,0"/>

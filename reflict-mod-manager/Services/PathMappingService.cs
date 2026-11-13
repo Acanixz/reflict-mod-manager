@@ -32,16 +32,26 @@ namespace reflict_mod_manager.Services
             }).ToList();
 
         public Task<OperationResult> BackupAndAttachAsync(GameInstance instance, CustomPathEntry customPath) =>
-            Task.Run(() => BackupAndAttach(instance, customPath));
+            Task.Run(() => LogIfFailed(BackupAndAttach(instance, customPath), $"attach Custom PATH '{customPath.VariableName}'", instance));
 
         public Task<OperationResult> RelinkActiveProfileAsync(GameInstance instance, Profile profile) =>
-            Task.Run(() => RelinkActiveProfile(instance, profile));
+            Task.Run(() => LogIfFailed(RelinkActiveProfile(instance, profile), $"relink the Custom PATHs of profile '{profile.ProfileName}'", instance));
 
         public Task<OperationResult> DetachAsync(GameInstance instance) =>
-            Task.Run(() => Detach(instance));
+            Task.Run(() => LogIfFailed(Detach(instance), "detach the Custom PATHs", instance));
 
         public Task<OperationResult> ApplyModOverlayAsync(GameInstance instance, Profile profile, List<Mod> resolvedModsMostToLeastPriority) =>
-            Task.Run(() => ApplyModOverlay(instance, profile, resolvedModsMostToLeastPriority));
+            Task.Run(() => LogIfFailed(ApplyModOverlay(instance, profile, resolvedModsMostToLeastPriority), $"apply mod files to the Custom PATHs of profile '{profile.ProfileName}'", instance));
+
+        /// <summary>Records a failed operation in the log before handing it back.</summary>
+        private OperationResult LogIfFailed(OperationResult result, string operation, GameInstance instance)
+        {
+            if (!result.Success)
+                logger.LogWarning("Failed to {Operation} for instance {InstanceId} ({ErrorType}): {ErrorMessage}",
+                    operation, instance.Id, result.ErrorType, result.ErrorMessage);
+
+            return result;
+        }
 
         /// <summary>
         /// Takes a standalone, never-touched-again backup of <paramref name="customPath"/>'s original
@@ -79,28 +89,28 @@ namespace reflict_mod_manager.Services
 
                 var (resolvedSource, isSiblingAdoption) = sourceResult.Value;
 
+                // is PATH in use by another instance of the same game?
                 if (isSiblingAdoption)
                 {
                     // --- Create the external PATH's copy based on the original contents of the backup ---
                     var siblingBackup = resolvedSource;
                     if (!Directory.Exists(privateFolderPath))
-                    {
-                        if (siblingBackup is not null)
-                            PathHelper.CopyDirectoryRecursive(siblingBackup, privateFolderPath);
-                        else
-                            Directory.CreateDirectory(privateFolderPath);
-                    }
+                        CopyDirectoryAtomically(siblingBackup, privateFolderPath);
                 }
                 else
                 {
                     // --- Backup the original state of the external PATH the first time this instance ever links it ---
                     var originalContent = resolvedSource;
+
                     if (!Directory.Exists(backupFolderPath))
+                        CopyDirectoryAtomically(originalContent, backupFolderPath);
+
+                    // --- Already backed up, but the PATH is a real folder again, only continue if nothing will be lost ---
+                    else if (originalContent is not null && !HoldsOnlyBackedUpFiles(originalContent, backupFolderPath))
                     {
-                        if (originalContent is not null)
-                            PathHelper.CopyDirectoryRecursive(originalContent, backupFolderPath);
-                        else
-                            Directory.CreateDirectory(backupFolderPath);
+                        mapping.Status = PathLinkStatus.Broken;
+                        return OperationResult.Fail(OperationErrorType.Conflict,
+                            $"{DescribeUnbackedFolder(customPath)} Reflict won't replace them. Please move that folder somewhere else, then try again.");
                     }
 
                     // Copy backup to the profile's private folder (read comment below)
@@ -109,7 +119,7 @@ namespace reflict_mod_manager.Services
                     // "is this the first profile" check, since later profiles should start
                     // blank instead (new profile = fresh install).
                     if (!Directory.Exists(privateFolderPath))
-                        PathHelper.CopyDirectoryRecursive(backupFolderPath, privateFolderPath);
+                        CopyDirectoryAtomically(backupFolderPath, privateFolderPath);
                 }
 
                 var linkResult = ReplaceWithDirectoryLink(privateFolderPath, customPath.Path);
@@ -192,7 +202,7 @@ namespace reflict_mod_manager.Services
         }
 
         /// <summary>
-        /// Reverts every link this instance created, 
+        /// Reverts every link this instance created,
         /// restoring each CustomPathEntry from its untouched backup.
         /// </summary>
         private OperationResult Detach(GameInstance instance)
@@ -201,27 +211,37 @@ namespace reflict_mod_manager.Services
             if (instanceFolderPath is null)
                 return OperationResult.Fail(OperationErrorType.NotFound, "Couldn't resolve this game's folder on disk.");
 
-            foreach (var customPath in instance.CustomPaths)
+            try
             {
-                var backupFolderPath = AppPaths.GetPathBackupFolderPath(instanceFolderPath, customPath.VariableName);
+                // --- Check every PATH before restoring any: one that can't be restored keeps the game as it is ---
+                foreach (var customPath in instance.CustomPaths)
+                {
+                    var backupFolderPath = AppPaths.GetPathBackupFolderPath(instanceFolderPath, customPath.VariableName);
+                    var isRealFolder = !PathHelper.IsSymbolicLink(customPath.Path) && Directory.Exists(customPath.Path);
 
-                try
-                {
-                    // --- Delete symlink and restore original contents ---
-                    if (PathHelper.IsSymbolicLink(customPath.Path))
-                        linkService.RemoveLink(customPath.Path);
+                    // The backup can't go back over files it doesn't have, and it's deleted along with the game right after
+                    if (isRealFolder && Directory.Exists(backupFolderPath) && !HoldsOnlyBackedUpFiles(customPath.Path, backupFolderPath))
+                        return OperationResult.Fail(OperationErrorType.Conflict,
+                            $"{DescribeUnbackedFolder(customPath)} Removing the game now would mix the backup with the current files. "
+                            + "Please move that folder somewhere else, then try again.");
+                }
 
-                    if (Directory.Exists(backupFolderPath) && !Directory.Exists(customPath.Path))
-                        PathHelper.CopyDirectoryRecursive(backupFolderPath, customPath.Path);
-                }
-                catch (IOException ex)
+                // --- Delete symlink and restore original contents ---
+                foreach (var customPath in instance.CustomPaths)
                 {
-                    return OperationResult.Fail(OperationErrorType.IOError, ex.Message);
+                    var backupFolderPath = AppPaths.GetPathBackupFolderPath(instanceFolderPath, customPath.VariableName);
+                    var restoreResult = RestoreFromBackup(customPath.Path, backupFolderPath);
+                    if (!restoreResult.Success)
+                        return restoreResult;
                 }
-                catch (UnauthorizedAccessException ex)
-                {
-                    return OperationResult.Fail(OperationErrorType.PermissionDenied, ex.Message);
-                }
+            }
+            catch (IOException ex)
+            {
+                return OperationResult.Fail(OperationErrorType.IOError, ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return OperationResult.Fail(OperationErrorType.PermissionDenied, ex.Message);
             }
 
             // --- Update mapping and backup status ---
@@ -250,48 +270,29 @@ namespace reflict_mod_manager.Services
                 {
                     var privateFolderPath = AppPaths.GetPathMappingFolderPath(profileFolderPath, customPath.VariableName);
                     if (!Directory.Exists(privateFolderPath))
-                        continue; // Not attached yet - BackupAndAttachAsync runs before this and creates it.
+                        // Not attached yet - BackupAndAttachAsync runs before this and creates it.
+                        continue;
 
-                    if (profile.ModManagedPathFiles.TryGetValue(customPath.VariableName, out var previouslyOwnedPaths))
-                    {
-                        // --- Remove previous mod owned files ---
-                        foreach (var relativePath in previouslyOwnedPaths)
-                        {
-                            var filePath = Path.Combine(privateFolderPath, relativePath);
-                            if (File.Exists(filePath))
-                                File.Delete(filePath);
-                        }
-                    }
-
+                    var previouslyOwnedPaths = profile.ModManagedPathFiles.GetValueOrDefault(customPath.VariableName) ?? [];
                     var newlyOwnedPaths = new List<string>();
+                    var overlaid = false;
 
-                    foreach (var mod in Enumerable.Reverse(resolvedModsMostToLeastPriority))
+                    try
                     {
-                        foreach (var modFile in mod.Files.Where(f => string.Equals(f.Target, customPath.VariableName, StringComparison.OrdinalIgnoreCase)))
-                        {
-                            var destinationFilePath = Path.Combine(privateFolderPath, modFile.RelativePath);
+                        var result = OverlayModFiles(customPath, privateFolderPath, previouslyOwnedPaths, newlyOwnedPaths, resolvedModsMostToLeastPriority);
+                        if (!result.Success)
+                            return result;
 
-                            // Relative path must not escape the custom PATH's folder
-                            if (!PathHelper.IsPathInsideDirectory(destinationFilePath, privateFolderPath))
-                                return OperationResult.Fail(OperationErrorType.ValidationFailed,
-                                    $"Mod '{mod.Name}' declares a file path that escapes Custom PATH '{customPath.VariableName}': {modFile.RelativePath}");
-
-                            var sourceFilePath = Path.Combine(mod.InstalledPath, modFile.Target, modFile.RelativePath);
-
-                            // --- Create file hardlink (overwrite if it already exists) ---
-                            if (File.Exists(destinationFilePath))
-                                File.Delete(destinationFilePath);
-
-                            var linkResult = linkService.CreateHardLink(sourceFilePath, destinationFilePath);
-                            if (!linkResult.Success)
-                                return linkResult;
-
-                            newlyOwnedPaths.Add(modFile.RelativePath);
-                        }
+                        overlaid = true;
                     }
-
-                    // Update list of mod-managed files for this CustomPathEntry
-                    profile.ModManagedPathFiles[customPath.VariableName] = newlyOwnedPaths;
+                    finally
+                    {
+                        // A failure midway leaves some of the previous and some of the new mod files in place.
+                        // Both stay listed, so the next compile deletes them instead of leaving them mixed up.
+                        profile.ModManagedPathFiles[customPath.VariableName] = overlaid
+                            ? newlyOwnedPaths
+                            : previouslyOwnedPaths.Union(newlyOwnedPaths, StringComparer.OrdinalIgnoreCase).ToList();
+                    }
                 }
 
                 return OperationResult.Ok();
@@ -304,6 +305,53 @@ namespace reflict_mod_manager.Services
             {
                 return OperationResult.Fail(OperationErrorType.PermissionDenied, ex.Message);
             }
+        }
+
+        /// <summary>
+        /// Deletes the files a previous compilation placed in a Custom PATH's folder 
+        /// on the mods' behalf, then hard-links the resolved mods' files for that PATH.
+        /// Each file linked is added to <paramref name="newlyOwnedPaths"/>.
+        /// </summary>
+        private OperationResult OverlayModFiles(CustomPathEntry customPath, string privateFolderPath, List<string> previouslyOwnedPaths,
+            List<string> newlyOwnedPaths, List<Mod> resolvedModsMostToLeastPriority)
+        {
+            // --- Remove previous mod owned files ---
+            // They're hard links to the mod library, so a read-only one is deleted as is.
+            foreach (var relativePath in previouslyOwnedPaths)
+            {
+                var deleteResult = linkService.DeleteFile(Path.Combine(privateFolderPath, relativePath));
+                if (!deleteResult.Success)
+                    return deleteResult;
+            }
+
+            // --- Add new mod files, lowest priority first so the highest priority one wins ---
+            foreach (var mod in Enumerable.Reverse(resolvedModsMostToLeastPriority))
+            {
+                foreach (var modFile in mod.Files.Where(f => string.Equals(f.Target, customPath.VariableName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    var destinationFilePath = Path.Combine(privateFolderPath, modFile.RelativePath);
+
+                    // Relative path must not escape the custom PATH's folder
+                    if (!PathHelper.IsPathInsideDirectory(destinationFilePath, privateFolderPath))
+                        return OperationResult.Fail(OperationErrorType.ValidationFailed,
+                            $"Mod '{mod.Name}' declares a file path that escapes Custom PATH '{customPath.VariableName}': {modFile.RelativePath}");
+
+                    var sourceFilePath = Path.Combine(mod.InstalledPath, modFile.Target, modFile.RelativePath);
+
+                    // --- Create file hardlink (overwrite if it already exists) ---
+                    var deleteResult = linkService.DeleteFile(destinationFilePath);
+                    if (!deleteResult.Success)
+                        return deleteResult;
+
+                    var linkResult = linkService.CreateHardLink(sourceFilePath, destinationFilePath);
+                    if (!linkResult.Success)
+                        return linkResult;
+
+                    newlyOwnedPaths.Add(modFile.RelativePath);
+                }
+            }
+
+            return OperationResult.Ok();
         }
 
         /// <summary>
@@ -377,19 +425,153 @@ namespace reflict_mod_manager.Services
         }
 
         /// <summary>
-        /// Clears the read-only attribute from every file before deleting it.
+        /// Turns the PATH into a real folder and restores the backup contents
         /// </summary>
-        private static void ClearReadOnlyAndDelete(string path)
+        private OperationResult RestoreFromBackup(string path, string backupFolderPath)
         {
-            foreach (var filePath in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+            var hasBackup = Directory.Exists(backupFolderPath);
+
+            // --- Exit 1: PATH is a real folder ---
+            if (!PathHelper.IsSymbolicLink(path))
             {
-                var attributes = File.GetAttributes(filePath);
-                if ((attributes & FileAttributes.ReadOnly) != 0)
-                    File.SetAttributes(filePath, attributes & ~FileAttributes.ReadOnly);
+                if (hasBackup && Directory.Exists(path))
+                    CopyMissingFiles(backupFolderPath, path);
+                else if (hasBackup)
+                    CopyDirectoryAtomically(backupFolderPath, path);
+
+                return OperationResult.Ok();
             }
 
-            Directory.Delete(path, recursive: true);
+            // Copy backup nearby to take the place of the symlink if it exists
+            var stagingPath = hasBackup ? CopyDirectoryToStaging(backupFolderPath, path) : null;
+    
+            var removeResult = linkService.RemoveLink(path);
+            if (!removeResult.Success)
+            {
+                // --- Exit 2: PATH is a symlink that couldn't be removed ---
+                if (stagingPath is not null)
+                    linkService.DeleteDirectoryTree(stagingPath);
+
+                return removeResult;
+            }
+
+            // --- Exit 3: Symlink removed, the staged backup (if any) takes its place ---
+            if (stagingPath is not null)
+                MoveStagedDirectory(stagingPath, path);
+
+            return OperationResult.Ok();
         }
+
+        /// <summary>Suffix of the temporary folders copies are made in, before being renamed into place.</summary>
+        private const string StagingSuffix = ".reflict_partial_";
+
+        /// <summary>
+        /// Atomically copies <paramref name="sourceDirectoryPath"/> to <paramref name="destinationDirectoryPath"/>, 
+        /// creates an empty folder if there's no source.
+        /// </summary>
+        private void CopyDirectoryAtomically(string? sourceDirectoryPath, string destinationDirectoryPath)
+        {
+            if (sourceDirectoryPath is null)
+            {
+                // Create an empty directory if source is null (no backup, no adoption, nothing to copy).
+                Directory.CreateDirectory(destinationDirectoryPath);
+                return;
+            }
+
+            MoveStagedDirectory(CopyDirectoryToStaging(sourceDirectoryPath, destinationDirectoryPath), destinationDirectoryPath);
+        }
+
+        /// <summary>
+        /// Copies a directory into a new temporary folder next to 
+        /// <paramref name="destinationDirectoryPath"/>
+        /// </summary>
+        /// <returns>The temporary folder, for <see cref="MoveStagedDirectory"/> to rename into place.</returns>
+        private string CopyDirectoryToStaging(string sourceDirectoryPath, string destinationDirectoryPath)
+        {
+            // Remove separator to avoid using the path itself instead of its parent
+            destinationDirectoryPath = destinationDirectoryPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+            var parentPath = Path.GetDirectoryName(destinationDirectoryPath);
+            // --- Delete leftover staging folders from previous failed attempts, if any ---
+            if (parentPath is not null && Directory.Exists(parentPath))
+            {
+                foreach (var leftoverPath in Directory.EnumerateDirectories(parentPath, Path.GetFileName(destinationDirectoryPath) + StagingSuffix + "*"))
+                    linkService.DeleteDirectoryTree(leftoverPath);
+            }
+
+            // --- Create staging folder and copy the source into it ---
+            var stagingPath = $"{destinationDirectoryPath}{StagingSuffix}{Guid.NewGuid():N}";
+            try
+            {
+                PathHelper.CopyDirectoryRecursive(sourceDirectoryPath, stagingPath);
+                return stagingPath;
+            }
+            catch
+            {
+                linkService.DeleteDirectoryTree(stagingPath);
+                throw;
+            }
+        }
+
+        /// <summary>Renames a finished copy into place, deleting it if that fails.</summary>
+        private void MoveStagedDirectory(string stagingPath, string destinationDirectoryPath)
+        {
+            try
+            {
+                Directory.Move(stagingPath, destinationDirectoryPath);
+            }
+            catch
+            {
+                linkService.DeleteDirectoryTree(stagingPath);
+                throw;
+            }
+        }
+
+        /// <summary>Copies the files of <paramref name="sourceDirectoryPath"/> that 
+        /// <paramref name="destinationDirectoryPath"/> doesn't have.</summary>
+        private static void CopyMissingFiles(string sourceDirectoryPath, string destinationDirectoryPath)
+        {
+            // Create subdirectories
+            foreach (var subDirectoryPath in Directory.EnumerateDirectories(sourceDirectoryPath, "*", SearchOption.AllDirectories))
+                Directory.CreateDirectory(Path.Combine(destinationDirectoryPath, Path.GetRelativePath(sourceDirectoryPath, subDirectoryPath)));
+
+            // Copy files, no overwrite
+            foreach (var filePath in Directory.EnumerateFiles(sourceDirectoryPath, "*", SearchOption.AllDirectories))
+            {
+                var destinationFilePath = Path.Combine(destinationDirectoryPath, Path.GetRelativePath(sourceDirectoryPath, filePath));
+                if (!File.Exists(destinationFilePath))
+                    File.Copy(filePath, destinationFilePath);
+            }
+        }
+
+        /// <summary>
+        /// Whether every file in <paramref name="folderPath"/> is also in 
+        /// <paramref name="backupFolderPath"/>
+        /// </summary>
+        private static bool HoldsOnlyBackedUpFiles(string folderPath, string backupFolderPath)
+        {
+            foreach (var filePath in Directory.EnumerateFiles(folderPath, "*", SearchOption.AllDirectories))
+            {
+                var file = new FileInfo(filePath);
+                var backupFile = new FileInfo(Path.Combine(backupFolderPath, Path.GetRelativePath(folderPath, filePath)));
+
+                // Exit 1: File doesn't exist or data doesn't match
+                if (!backupFile.Exists || backupFile.Length != file.Length)
+                    return false;
+
+                // Exit 2: Write times don't match
+                // NOTE: FAT32 and exFAT store write times in 2 second steps
+                if ((backupFile.LastWriteTimeUtc - file.LastWriteTimeUtc).Duration() > TimeSpan.FromSeconds(2))
+                    return false;
+            }
+
+            // Exit 3: Every file matches
+            return true;
+        }
+
+        private static string DescribeUnbackedFolder(CustomPathEntry customPath) =>
+            $"The Custom PATH '{customPath.VariableName}' ({customPath.Path}) is a regular folder again, and it has files that " +
+            "aren't in Reflict's backup of it (saves made while playing outside Reflict, for example).";
 
         private const int MaxFileOperationRetries = 5;
         private static readonly TimeSpan FileOperationRetryDelay = TimeSpan.FromMilliseconds(250);
@@ -406,12 +588,14 @@ namespace reflict_mod_manager.Services
             {
                 try
                 {
+                    // Read-only entries are deleted as they are, without clearing their attribute.
+                    var clearResult = OperationResult.Ok();
                     if (PathHelper.IsSymbolicLink(linkPath))
                         linkService.RemoveLink(linkPath);
                     else if (Directory.Exists(linkPath))
-                        ClearReadOnlyAndDelete(linkPath);
+                        clearResult = linkService.DeleteDirectoryTree(linkPath);
 
-                    var linkResult = linkService.CreateDirectoryLink(targetPath, linkPath);
+                    var linkResult = clearResult.Success ? linkService.CreateDirectoryLink(targetPath, linkPath) : clearResult;
                     if (linkResult.Success)
                         return linkResult;
 

@@ -1,11 +1,11 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using MessageBox.Avalonia.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using MsBox.Avalonia;
+using Microsoft.Extensions.Logging.Abstractions;
+using reflict_mod_manager.Helpers;
 using MsBox.Avalonia.Enums;
 using reflict_mod_manager.Services;
 using reflict_mod_manager.ViewModels;
@@ -76,6 +76,7 @@ namespace reflict_mod_manager
 
             var mainWindow = new MainWindow();
             var provider = BuildServiceProvider(mainWindow);
+            StartLogging(provider.GetRequiredService<ILogger<App>>());
 
             // --- Load library ---
             splashViewModel.StatusText = "Loading games library...";
@@ -98,11 +99,26 @@ namespace reflict_mod_manager
         }
 
         /// <summary>
+        /// Marks the start of a session in the log file
+        /// </summary>
+        private static void StartLogging(ILogger<App> logger)
+        {
+            logger.LogInformation("Reflict {ProgramVersion} started", AppInfo.ProgramVersion);
+
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+                logger.LogCritical(e.ExceptionObject as Exception, "Unhandled exception, Reflict is closing");
+
+            TaskScheduler.UnobservedTaskException += (_, e) =>
+                logger.LogError(e.Exception, "Unobserved exception in a background task");
+        }
+
+        /// <summary>
         /// Shows the admin consent dialog and relaunches the app elevated if the user grants it.
         /// </summary>
         private static async Task HandleMissingAdminPrivilegeAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashViewModel splashViewModel)
         {
-            var settingsService = new SettingsService();
+            // Runs before the service provider (and its file log) exists.
+            var settingsService = new SettingsService(NullLogger<SettingsService>.Instance);
             var settings = settingsService.Load();
 
             if (!settings.SkipAdminElevationExplanation)
@@ -182,12 +198,10 @@ namespace reflict_mod_manager
         /// Debugging reminder only, a real (non-debugger) launch never reaches this.
         /// </summary>
         private static Task ShowDebuggerNotElevatedWarningAsync() =>
-            MessageBoxManager.GetMessageBoxStandard(
+            Dialogs.ShowMessageAsync(
                 "Skipping administrator request due to debugger!",
                 "A debugger is attached, compilations will likely fail unless you run the elevated executable (at bin/).",
-                ButtonEnum.Ok,
-                Icon.Warning
-            ).ShowAsync();
+                Icon.Warning);
 
         /// <summary>
         /// Wires up the domain/service layer and the ViewModels that consume it.
@@ -195,7 +209,9 @@ namespace reflict_mod_manager
         private static IServiceProvider BuildServiceProvider(MainWindow mainWindow)
         {
             var services = new ServiceCollection();
-            services.AddLogging(builder => builder.AddProvider(new TraceLoggerProvider()));
+            services.AddLogging(builder => builder
+                .AddProvider(new TraceLoggerProvider())
+                .AddProvider(new FileLoggerProvider(AppPaths.LogsFolderPath)));
 
             // Services
             services.AddSingleton<IManifestSerializer, JsonManifestSerializer>();

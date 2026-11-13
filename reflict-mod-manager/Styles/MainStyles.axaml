@@ -21,6 +21,12 @@
         <Setter Property="FontSize" Value="16" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    
+    <Style Selector="TextBlock.over-image">
+        <Setter Property="Effect">
+            <DropShadowEffect OffsetX="0" OffsetY="1" BlurRadius="4" Color="Black" Opacity="0.85" />
+        </Setter>
+    </Style>
 
     <Style Selector="TextBlock.text-center">
         <Setter Property="TextAlignment" Value="Center" />

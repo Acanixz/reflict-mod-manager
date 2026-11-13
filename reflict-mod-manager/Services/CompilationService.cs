@@ -3,8 +3,10 @@ using reflict_mod_manager.Helpers;
 using reflict_mod_manager.Models;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -19,12 +21,18 @@ namespace reflict_mod_manager.Services
         IGameEntryService gameEntryService,
         ILinkService linkService,
         IConflictDetectionService conflictDetectionService,
-        IManifestSerializer manifestSerializer,
         ILogger<CompilationService> logger) : ICompilationService
     {
-        private const string ProfileManifestFileName = "ProfileManifest.json";
+        public Task<CompilationResult> CompileAsync(CompilationRequest request) => Task.Run(() => CompileAndLog(request));
 
-        public Task<CompilationResult> CompileAsync(CompilationRequest request) => Task.Run(() => Compile(request));
+        /// <summary>Compiles and records the outcome in the log, whether it succeeded or not.</summary>
+        private CompilationResult CompileAndLog(CompilationRequest request)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            var result = Compile(request);
+            LogCompilation(request, result, stopwatch.Elapsed);
+            return result;
+        }
 
         private CompilationResult Compile(CompilationRequest request)
         {
@@ -45,6 +53,17 @@ namespace reflict_mod_manager.Services
                 return CompilationResult.Fail(OperationErrorType.ValidationFailed,
                     "The game installation and Reflict's library are on different volumes. Hard links can't cross volumes!");
 
+            var instanceFolderPath = AppPaths.GetInstanceFolderPath(gameFolderPath, instance.Id);
+            var profileFolderPath = AppPaths.GetProfileFolderPath(instanceFolderPath, profile.ProfileName);
+            var gameInstallationPath = AppPaths.GetGameInstallationFolderPath(profileFolderPath);
+
+            // --- Refuse compilation if a process is running from the folder ---
+            var runningExecutables = GameLauncher.FindProcessesRunningFrom(gameInstallationPath);
+            if (runningExecutables.Count > 0)
+                return CompilationResult.Fail(OperationErrorType.Conflict,
+                    $"{request.Game.Name} is still running from this profile ({string.Join(", ", runningExecutables.Distinct(StringComparer.OrdinalIgnoreCase))}). " +
+                    "Close it, then try again.");
+
             WarnAboutUnresolvedModTargets(request);
 
             // --- Detect conflicts between enabled mods, and either block or resolve them according to the profile's settings ---
@@ -52,29 +71,39 @@ namespace reflict_mod_manager.Services
             if (conflicts.Count > 0 && request.Game.ConfResolutionMode == ConflictResolutionMode.Blocked)
             {
                 return CompilationResult.Fail(OperationErrorType.Conflict,
-                    $"{conflicts.Count} file(s) are claimed by more than one enabled mod. Disable or remove one of them, then try again.");
+                    $"{conflicts.Count} file(s) are claimed by more than one enabled mod. Disable or remove one of them, then try again.",
+                    conflicts);
             }
 
             foreach (var conflict in conflicts)
                 conflict.Resolved = request.Game.ConfResolutionMode == ConflictResolutionMode.PriorityOrder;
 
-            var instanceFolderPath = AppPaths.GetInstanceFolderPath(gameFolderPath, instance.Id);
-            var profileFolderPath = AppPaths.GetProfileFolderPath(instanceFolderPath, profile.ProfileName);
-            var gameInstallationPath = AppPaths.GetGameInstallationFolderPath(profileFolderPath);
-
             // --- Build staging folder first, swap once everything is ready or discard if necessary ---
-            CleanUpOrphanedBuildFolders(profileFolderPath);
             var stagingPath = Path.Combine(profileFolderPath, $"GameInstallation.staging_{Guid.NewGuid():N}");
 
-            var linkResult = LinkInstallationFiles(instance, stagingPath);
-            if (linkResult.Success)
-                linkResult = LinkResolvedMods(request.ResolvedMods, stagingPath);
+            OperationResult linkResult;
+            try
+            {
+                CleanUpOrphanedBuildFolders(profileFolderPath);
+
+                linkResult = LinkInstallationFiles(instance, stagingPath);
+                if (linkResult.Success)
+                    linkResult = LinkResolvedMods(request.ResolvedMods, stagingPath);
+            }
+            catch (IOException ex)
+            {
+                linkResult = OperationResult.Fail(OperationErrorType.IOError, ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                linkResult = OperationResult.Fail(OperationErrorType.PermissionDenied, ex.Message);
+            }
 
             if (!linkResult.Success)
             {
                 TryDeleteDirectory(stagingPath);
                 return CompilationResult.Fail(linkResult.ErrorType, "Failed to link installation files, make sure " +
-                    $"the game is not running and no other process is accessing its files. Error: {linkResult.ErrorMessage}");
+                    $"the game is not running and no other process is accessing its files. Error: {linkResult.ErrorMessage}", conflicts);
             }
 
             var promoteResult = PromoteStagingDirectory(stagingPath, gameInstallationPath);
@@ -82,28 +111,16 @@ namespace reflict_mod_manager.Services
             {
                 TryDeleteDirectory(stagingPath);
 
-                // A denied rename here is almost always another process (the game itself, an
-                // antivirus scan, a cloud-sync client...) transiently holding the folder open -
-                // the retries in PromoteStagingDirectory already absorb the common, short-lived
-                // case, so if it still failed, point the player at the likely cause instead of
-                // surfacing the bare Win32 exception text.
-                var errorMessage = promoteResult.ErrorType == OperationErrorType.PermissionDenied
-                    ? $"{promoteResult.ErrorMessage} Make sure {request.Game.Name} isn't still running, " +
-                      "and that no antivirus or cloud-sync tool is scanning its folder, then try again."
-                    : promoteResult.ErrorMessage;
-
-                return CompilationResult.Fail(promoteResult.ErrorType, errorMessage);
+                return CompilationResult.Fail(promoteResult.ErrorType,
+                    $"{promoteResult.ErrorMessage} Make sure {request.Game.Name} isn't still running, " +
+                    "and that no antivirus or cloud-sync tool is scanning its folder, then try again.", conflicts);
             }
 
-            // --- Linking OK, update the profile manifest and return the result ---
-            manifestSerializer.WriteProfileManifest(Path.Combine(profileFolderPath, ProfileManifestFileName), profile);
-
+            // --- Linking OK, update the profile and return the result ---
+            // Persisting it (and its ProfileManifest.json) is up to the caller, after the Custom PATH steps.
             profile.Status = ProfileStatus.Compiled;
             profile.LastCompiledAt = DateTime.UtcNow;
-            profile.Conflicts.AddRange(conflicts);
-
-            logger.LogInformation("Compiled profile '{ProfileName}' for instance {InstanceId} into {GameInstallationPath}",
-                profile.ProfileName, instance.Id, gameInstallationPath);
+            profile.Conflicts = conflicts;
 
             return CompilationResult.Ok(gameInstallationPath, conflicts);
         }
@@ -152,8 +169,9 @@ namespace reflict_mod_manager.Services
                     var sourceFilePath = Path.Combine(mod.InstalledPath, modFile.Target, modFile.RelativePath);
 
                     // Overwrites a lower-priority mod's (or the base game's) link to the same relative path.
-                    if (File.Exists(destinationFilePath))
-                        File.Delete(destinationFilePath);
+                    var deleteResult = linkService.DeleteFile(destinationFilePath);
+                    if (!deleteResult.Success)
+                        return deleteResult;
 
                     var result = linkService.CreateHardLink(sourceFilePath, destinationFilePath);
                     if (!result.Success)
@@ -184,9 +202,62 @@ namespace reflict_mod_manager.Services
         }
 
         /// <summary>
+        /// Writes compilation results to the log
+        /// </summary>
+        private void LogCompilation(CompilationRequest request, CompilationResult result, TimeSpan elapsed)
+        {
+            // Get mod names for logging
+            var modNames = new Dictionary<string, string>();
+            foreach (var mod in request.ResolvedMods)
+                modNames.TryAdd(mod.ModId, $"{mod.Name} {mod.Version}");
+
+            // Write report to log
+            var report = new StringBuilder();
+            report.AppendLine($"Compilation {(result.Success ? "succeeded" : "failed")} after {elapsed.TotalSeconds:0.00} s");
+            report.AppendLine($"  Game: {request.Game.Name} ({request.Game.Id}), conflict resolution: {request.Game.ConfResolutionMode}");
+            report.AppendLine($"  Installation: {(string.IsNullOrWhiteSpace(request.Instance.Label) ? "(no label)" : request.Instance.Label)} " +
+                              $"({request.Instance.Id}) at {request.Instance.InstallationPath}");
+            report.AppendLine($"  Profile: {request.Profile.ProfileName}");
+
+            if (request.ResolvedMods.Count == 0)
+                report.AppendLine("  Mods applied: none");
+            else
+            {
+                report.AppendLine($"  Mods applied, highest priority first ({request.ResolvedMods.Count}):");
+                for (var i = 0; i < request.ResolvedMods.Count; i++)
+                    report.AppendLine($"    {i + 1}. {modNames[request.ResolvedMods[i].ModId]} ({request.ResolvedMods[i].ModId})");
+            }
+
+            if (result.Conflicts.Count > 0)
+            {
+                report.AppendLine($"  Conflicts ({result.Conflicts.Count}):");
+                foreach (var conflict in result.Conflicts)
+                {
+                    // ConflictingModIds follows the load order, so the first one is the highest priority.
+                    var claimants = string.Join(", ", conflict.ConflictingModIds.Select(id => modNames.GetValueOrDefault(id, id)));
+                    var resolution = conflict.Resolved
+                        ? $"resolved by priority order, {modNames.GetValueOrDefault(conflict.ConflictingModIds[0], conflict.ConflictingModIds[0])} wins"
+                        : "unresolved, compilation blocked!";
+                    report.AppendLine($"    {conflict.RelativeFilePath}: {claimants} ({resolution})");
+                }
+            }
+            else if (result.Success)
+                report.AppendLine("  Conflicts: none");
+
+            report.Append(result.Success
+                ? $"  Output: {result.GameInstallationPath}"
+                : $"  Error ({result.ErrorType}): {result.ErrorMessage}");
+
+            if (result.Success)
+                logger.LogInformation("{CompilationReport}", report.ToString());
+            else
+                logger.LogWarning("{CompilationReport}", report.ToString());
+        }
+
+        /// <summary>
         /// Promotes a staging folder to the final GameInstallation folder.
         /// </summary>
-        private static OperationResult PromoteStagingDirectory(string stagingPath, string finalPath)
+        private OperationResult PromoteStagingDirectory(string stagingPath, string finalPath)
         {
             try
             {
@@ -226,13 +297,15 @@ namespace reflict_mod_manager.Services
         }
 
         /// <summary>Removes any staging/backup folder left behind by an earlier, interrupted compile.</summary>
-        private static void CleanUpOrphanedBuildFolders(string profileFolderPath)
+        private void CleanUpOrphanedBuildFolders(string profileFolderPath)
         {
             if (!Directory.Exists(profileFolderPath))
                 return;
 
+            // Enumerates staging and previous folder, then lists them for deletion
             var orphanPaths = Directory.EnumerateDirectories(profileFolderPath, "GameInstallation.staging_*")
-                .Concat(Directory.EnumerateDirectories(profileFolderPath, "GameInstallation.previous_*"));
+                .Concat(Directory.EnumerateDirectories(profileFolderPath, "GameInstallation.previous_*"))
+                .ToList();
 
             foreach (var orphanPath in orphanPaths)
                 TryDeleteDirectory(orphanPath);
@@ -262,54 +335,23 @@ namespace reflict_mod_manager.Services
         }
 
         /// <summary>
-        /// Attempts to delete a directory, retrying a few times on a short delay first.
-        /// Failure is logged but not fatal.
+        /// Tries to delete a build folder, with a few retries and safe hard-link deletion.
         /// </summary>
-        /// <param name="path"></param>
-        private static void TryDeleteDirectory(string path)
+        private void TryDeleteDirectory(string path)
         {
+            var result = OperationResult.Ok();
+
             for (var attempt = 1; attempt <= MaxFileOperationRetries; attempt++)
             {
-                try
-                {
-                    if (!Directory.Exists(path))
-                        return;
-
-                    ClearReadOnlyAttributes(path);
-                    Directory.Delete(path, recursive: true);
+                result = linkService.DeleteDirectoryTree(path);
+                if (result.Success)
                     return;
-                }
-                catch (IOException) when (attempt < MaxFileOperationRetries)
-                {
-                    Thread.Sleep(FileOperationRetryDelay);
-                }
-                catch (UnauthorizedAccessException) when (attempt < MaxFileOperationRetries)
-                {
-                    Thread.Sleep(FileOperationRetryDelay);
-                }
-                catch (IOException)
-                {
-                }
-                catch (UnauthorizedAccessException)
-                {
-                }
-            }
-        }
 
-        /// <summary>
-        /// Clears the read-only attribute from every file under <paramref name="path"/>. Hard-linked
-        /// files share the same on-disk attributes as their source, so a game installed from
-        /// read-only physical media can leave every linked copy read-only too - and a recursive
-        /// Directory.Delete throws UnauthorizedAccessException the moment it meets one.
-        /// </summary>
-        private static void ClearReadOnlyAttributes(string path)
-        {
-            foreach (var filePath in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
-            {
-                var attributes = File.GetAttributes(filePath);
-                if ((attributes & FileAttributes.ReadOnly) != 0)
-                    File.SetAttributes(filePath, attributes & ~FileAttributes.ReadOnly);
+                if (attempt < MaxFileOperationRetries)
+                    Thread.Sleep(FileOperationRetryDelay);
             }
+
+            logger.LogWarning("Couldn't delete the build folder {Path}, the next compilation will try again: {ErrorMessage}", path, result.ErrorMessage);
         }
     }
 }

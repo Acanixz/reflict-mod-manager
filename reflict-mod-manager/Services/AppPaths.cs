@@ -15,6 +15,9 @@ namespace reflict_mod_manager.Services
 
         public static string GamesFolderPath => Path.Combine(RootPath, "Games");
 
+        /// <summary>One Reflict-{yyyy-MM-dd}.log per day, written by <see cref="FileLoggerProvider"/>.</summary>
+        public static string LogsFolderPath => Path.Combine(RootPath, "Logs");
+
         /// <summary>Returns the path to the Mods folder for a given game.</summary>
         public static string GetModsFolderPath(string gameFolderPath) => Path.Combine(gameFolderPath, "Mods");
 
@@ -31,6 +34,14 @@ namespace reflict_mod_manager.Services
         /// <summary>Returns the path to a specific profile's folder.</summary>
         public static string GetProfileFolderPath(string instanceFolderPath, string profileName) =>
             Path.Combine(GetProfilesFolderPath(instanceFolderPath), PathHelper.SanitizeFileName(profileName));
+
+        /// <summary>
+        /// Returns the path to a profile's ProfileManifest.json, 
+        /// a secondary copy of the profile kept next to its GameInstallation folder.
+        /// NOTE: GameManifest.json stays the source of truth, currently unused.
+        /// </summary>
+        public static string GetProfileManifestPath(string profileFolderPath) =>
+            Path.Combine(profileFolderPath, "ProfileManifest.json");
 
         /// <summary>Returns the path to a specific profile's GameInstallation folder.</summary>
         public static string GetGameInstallationFolderPath(string profileFolderPath) =>

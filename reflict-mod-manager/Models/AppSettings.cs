@@ -22,9 +22,7 @@ namespace reflict_mod_manager.Models
         /// <summary>Skips Reflict's "why does this need administrator" explanation screen on startup.</summary>
         public bool SkipAdminElevationExplanation { get; set; }
 
-        public bool CompileAutomaticallyOnPlay { get; set; } = true;
         public bool MinimizeWhilePlaying { get; set; }
-        public bool AskBeforeLaunchingWithUnresolvedConflicts { get; set; }
 
         /// <summary>Id of the last game played, used to build the Home screen's "Continue" card.</summary>
         public string? LastPlayedGameId { get; set; }

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using reflict_mod_manager.Helpers;
 using reflict_mod_manager.Models;
 using System;
 using System.IO;
@@ -5,7 +7,7 @@ using System.Text.Json;
 
 namespace reflict_mod_manager.Services
 {
-    public class SettingsService : ISettingsService
+    public class SettingsService(ILogger<SettingsService> logger) : ISettingsService
     {
         private static readonly JsonSerializerOptions SerializerOptions = new() { WriteIndented = true };
 
@@ -19,14 +21,25 @@ namespace reflict_mod_manager.Services
             if (!File.Exists(AppPaths.SettingsFilePath))
                 return new AppSettings();
 
-            // Load settings from file, falls back to default if parsing fails
+            // Load settings from file, falls back to default if reading or parsing fails
             try
             {
                 var json = File.ReadAllText(AppPaths.SettingsFilePath);
                 return JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
+                logger.LogWarning(ex, "Settings file is invalid, using the defaults instead");
+                return new AppSettings();
+            }
+            catch (IOException ex)
+            {
+                logger.LogWarning(ex, "Failed to read the settings file, using the defaults instead");
+                return new AppSettings();
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                logger.LogWarning(ex, "Failed to read the settings file (access denied), using the defaults instead");
                 return new AppSettings();
             }
         }
@@ -41,15 +54,17 @@ namespace reflict_mod_manager.Services
             try
             {
                 var json = JsonSerializer.Serialize(settings, SerializerOptions);
-                File.WriteAllText(AppPaths.SettingsFilePath, json);
+                AtomicFile.WriteAllText(AppPaths.SettingsFilePath, json);
                 return OperationResult.Ok();
             }
             catch (IOException ex)
             {
+                logger.LogWarning(ex, "Failed to save the settings file");
                 return OperationResult.Fail(OperationErrorType.IOError, ex.Message);
             }
             catch (UnauthorizedAccessException ex)
             {
+                logger.LogWarning(ex, "Failed to save the settings file, access denied");
                 return OperationResult.Fail(OperationErrorType.PermissionDenied, ex.Message);
             }
         }

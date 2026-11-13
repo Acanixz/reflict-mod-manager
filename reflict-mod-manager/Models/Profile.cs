@@ -25,7 +25,10 @@ namespace reflict_mod_manager.Models
 
         public ProfileStatus Status { get; set; } = ProfileStatus.Draft;
 
-        /// <summary>History of conflicts found across compilations, kept for auditability.</summary>
+        /// <summary>
+        /// Conflicts found by the latest compilation.
+        /// The history of every compilation is kept in the log files.
+        /// </summary>
         public List<ConflictReport> Conflicts { get; set; } = new();
 
         /// <summary>

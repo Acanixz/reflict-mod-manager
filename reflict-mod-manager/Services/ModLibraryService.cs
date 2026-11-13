@@ -23,12 +23,21 @@ namespace reflict_mod_manager.Services
     public class ModLibraryService(
         IGameEntryService gameEntryService,
         IManifestSerializer manifestSerializer,
+        ILinkService linkService,
         ILogger<ModLibraryService> logger) : IModLibraryService
     {
         private const string ManifestFileName = "ModManifest.json";
 
         public Task<OperationResult<Mod>> ImportModAsync(string gameId, string sourcePath) =>
-            Task.Run(() => ImportMod(gameId, sourcePath));
+            Task.Run(() =>
+            {
+                var result = ImportMod(gameId, sourcePath);
+                if (!result.Success)
+                    logger.LogWarning("Failed to import a mod from {SourcePath} for game {GameId} ({ErrorType}): {ErrorMessage}",
+                        sourcePath, gameId, result.ErrorType, result.ErrorMessage);
+
+                return result;
+            });
 
         private OperationResult<Mod> ImportMod(string gameId, string sourcePath)
         {
@@ -106,28 +115,24 @@ namespace reflict_mod_manager.Services
 
         public OperationResult RemoveMod(string gameId, string modId)
         {
+            // Find game
             var gameFolderPath = gameEntryService.FindGameFolderPath(gameId);
             if (gameFolderPath is null)
                 return OperationResult.Fail(OperationErrorType.NotFound, $"No registered game with Id '{gameId}'.");
 
+            // Find mod for specified game
             var modFolderPath = FindModFolderPath(gameFolderPath, modId);
             if (modFolderPath is null)
                 return OperationResult.Fail(OperationErrorType.NotFound, $"No mod with Id '{modId}' for this game.");
 
-            try
-            {
-                Directory.Delete(modFolderPath, recursive: true);
+            // Delete mod folder and all its contents
+            var result = linkService.DeleteDirectoryTree(modFolderPath);
+            if (result.Success)
                 logger.LogInformation("Removed mod {ModId} from game {GameId}", modId, gameId);
-                return OperationResult.Ok();
-            }
-            catch (IOException ex)
-            {
-                return OperationResult.Fail(OperationErrorType.IOError, ex.Message);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                return OperationResult.Fail(OperationErrorType.PermissionDenied, ex.Message);
-            }
+            else
+                logger.LogWarning("Failed to remove mod {ModId} from game {GameId}: {ErrorMessage}", modId, gameId, result.ErrorMessage);
+
+            return result;
         }
 
         public List<Mod> ListModsForGame(string gameId)
@@ -222,15 +227,11 @@ namespace reflict_mod_manager.Services
         }
 
         /// <summary>Best-effort cleanup of a copy that turned out to have nothing importable in it.</summary>
-        private static void TryDeleteImportedFolder(string destinationPath)
+        private void TryDeleteImportedFolder(string destinationPath)
         {
-            try
-            {
-                if (Directory.Exists(destinationPath))
-                    Directory.Delete(destinationPath, recursive: true);
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            var result = linkService.DeleteDirectoryTree(destinationPath);
+            if (!result.Success)
+                logger.LogWarning("Couldn't clean up the empty mod copy at {DestinationPath}: {ErrorMessage}", destinationPath, result.ErrorMessage);
         }
 
         /// <summary>

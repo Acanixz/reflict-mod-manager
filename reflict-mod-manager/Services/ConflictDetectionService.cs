@@ -33,7 +33,8 @@ namespace reflict_mod_manager.Services
                 .Where(entry => entry.ModIds.Count > 1)
                 .Select(entry => new ConflictReport
                 {
-                    RelativeFilePath = $"{entry.Target}/{entry.RelativePath}",
+                    // RelativePath is stored with '\', normalized so the label doesn't mix separators
+                    RelativeFilePath = $"{entry.Target}/{entry.RelativePath.Replace('\\', '/')}",
                     ConflictingModIds = entry.ModIds,
                     Resolved = false
                 })
