@@ -13,10 +13,10 @@
         Icon="/Assets/Icon.ico"
         Title="Reflict">
 
-    <Grid ColumnDefinitions="220,*" Background="{DynamicResource ReflictContentBackgroundBrush}">
+    <Grid ColumnDefinitions="220,*" RowDefinitions="*,Auto" Background="{DynamicResource ReflictContentBackgroundBrush}">
 
         <!-- ===== Sidebar ===== -->
-        <Border Grid.Column="0" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource ReflictSidebarBorderBrush}">
+        <Border Grid.Row="0" Grid.Column="0" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource ReflictSidebarBorderBrush}">
         <Grid Background="{DynamicResource ReflictSidebarBackgroundBrush}" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
 
             <!-- Logo -->
@@ -98,6 +98,28 @@
         </Border>
 
         <!-- ===== Content ===== -->
-        <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" Margin="20"/>
+        <ContentControl Grid.Row="0" Grid.Column="1" Content="{Binding CurrentPage}" Margin="20"/>
+
+        <!-- ===== Status bar (spans the sidebar too, so it reads as the window footer) ===== -->
+        <StatusBar Grid.Row="1" Grid.ColumnSpan="2" Padding="3,3">
+            <StatusBarItem StatusBar.Size="*" VerticalContentAlignment="Center"
+                           Content="{Binding Notifications.StatusText}"/>
+
+            <!-- Only shows up once there is something to report -->
+            <StatusBarItem StatusBar.Size="Auto" VerticalContentAlignment="Center"
+                           IsVisible="{Binding Notifications.HasNotifications}">
+                <Button Command="{Binding ShowNotificationsCommand}">
+                    <Panel>
+                        <!-- The flashing alert -->
+                        <Border Classes="alert-flash" IsVisible="{Binding Notifications.IsAlerting}"
+                                Background="{DynamicResource ReflictAlertFlashBrush}"
+                                CornerRadius="{DynamicResource LunaButtonCornerRadius}"/>
+                        <TextBlock Text="{Binding Notifications.AlertText}" Margin="8,0"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource ReflictErrorTextBrush}"/>
+                    </Panel>
+                </Button>
+            </StatusBarItem>
+        </StatusBar>
     </Grid>
 </Window>

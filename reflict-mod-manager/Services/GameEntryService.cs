@@ -108,9 +108,12 @@ namespace reflict_mod_manager.Services
             return result;
         }
 
-        public List<GameEntry> LoadAll()
+        public List<GameEntry> LoadAll() => LoadAll(out _);
+
+        public List<GameEntry> LoadAll(out List<ManifestIssue> failures)
         {
             var entries = new List<GameEntry>();
+            failures = new List<ManifestIssue>();
 
             if (!Directory.Exists(AppPaths.GamesFolderPath))
                 return entries;
@@ -118,9 +121,11 @@ namespace reflict_mod_manager.Services
             foreach (var manifestPath in EnumerateManifestPaths())
             {
                 // Add games with valid manifests
-                var entry = ReadEntry(manifestPath);
+                var entry = ReadEntry(manifestPath, out var issue);
                 if (entry is not null)
                     entries.Add(entry);
+                else if (issue is not null)
+                    failures.Add(issue);
             }
 
             return entries;
@@ -129,20 +134,29 @@ namespace reflict_mod_manager.Services
         public GameEntry? Load(string gameId)
         {
             var manifestPath = FindManifestPathById(gameId);
-            return manifestPath is null ? null : ReadEntry(manifestPath);
+            return manifestPath is null ? null : ReadEntry(manifestPath, out _);
         }
 
         /// <summary>Reads one game manifest, resolving its icon/thumbnail to absolute paths.</summary>
+        /// <param name="manifestPath">The manifest to read.</param>
+        /// <param name="issue">Why it could not be read, when it could not. Null on success.</param>
         /// <returns>Null if the manifest is missing or malformed.</returns>
-        private GameEntry? ReadEntry(string manifestPath)
+        private GameEntry? ReadEntry(string manifestPath, out ManifestIssue? issue)
         {
             var result = _manifestSerializer.ReadGameManifest(manifestPath);
             if (!result.Success || result.Value is null)
             {
                 logger.LogError("Failed to read game manifest at {ManifestPath}: {ErrorMessage}", manifestPath, result.ErrorMessage);
+                issue = new ManifestIssue
+                {
+                    ManifestPath = manifestPath,
+                    ErrorType = result.ErrorType,
+                    ErrorMessage = result.ErrorMessage
+                };
                 return null;
             }
 
+            issue = null;
             var entry = result.Value;
             _manifestPathsById[entry.Id] = manifestPath;
 

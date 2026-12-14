@@ -24,6 +24,11 @@
             <SolidColorBrush x:Key="ReflictWarningTextBrush" Color="#8A5A00" />
             <SolidColorBrush x:Key="ReflictTipIconBrush" Color="#B8860B" />
 
+            <!-- Status bar alert flash, in the spirit of the XP taskbar button asking for attention.
+                 Light in this theme and deep in the dark one, so the red alert text keeps its
+                 contrast on top of it either way (RNF13). -->
+            <SolidColorBrush x:Key="ReflictAlertFlashBrush" Color="#FFC757" />
+
             <!-- Callout panels: danger (missing folder, remove from library) and notice (setup) -->
             <SolidColorBrush x:Key="ReflictDangerPanelBackgroundBrush" Color="#FBEFEF" />
             <SolidColorBrush x:Key="ReflictDangerPanelBorderBrush" Color="#E0A0A0" />
@@ -48,6 +53,9 @@
             <SolidColorBrush x:Key="ReflictErrorTextBrush" Color="#FF8A80" />
             <SolidColorBrush x:Key="ReflictWarningTextBrush" Color="#E0B050" />
             <SolidColorBrush x:Key="ReflictTipIconBrush" Color="#E8B83A" />
+
+            <!-- Status bar alert flash (see the light theme note) -->
+            <SolidColorBrush x:Key="ReflictAlertFlashBrush" Color="#6B3F00" />
 
             <!-- Callout panels: danger (missing folder, remove from library) and notice (setup) -->
             <SolidColorBrush x:Key="ReflictDangerPanelBackgroundBrush" Color="#3A2626" />

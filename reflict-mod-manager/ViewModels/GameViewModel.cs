@@ -30,6 +30,7 @@ namespace reflict_mod_manager.ViewModels
         private readonly IConflictDetectionService _conflictDetectionService;
         private readonly IFilePickerService _filePickerService;
         private readonly INavigationService _navigation;
+        private readonly NotificationCenter _notifications;
         private readonly HomeViewModel _home;
         private readonly Func<AddGameViewModel> _createAddGameViewModel;
         private readonly ILogger<GameViewModel> _logger;
@@ -43,6 +44,7 @@ namespace reflict_mod_manager.ViewModels
             IConflictDetectionService conflictDetectionService,
             IFilePickerService filePickerService,
             INavigationService navigation,
+            NotificationCenter notifications,
             HomeViewModel home,
             Func<AddGameViewModel> createAddGameViewModel,
             ILogger<GameViewModel> logger)
@@ -55,6 +57,7 @@ namespace reflict_mod_manager.ViewModels
             _conflictDetectionService = conflictDetectionService;
             _filePickerService = filePickerService;
             _navigation = navigation;
+            _notifications = notifications;
             _home = home;
             _createAddGameViewModel = createAddGameViewModel;
             _logger = logger;
@@ -221,6 +224,7 @@ namespace reflict_mod_manager.ViewModels
                 if (!compileResult.Success)
                 {
                     PlayError = compileResult.ErrorMessage;
+                    NotifyFailure($"Couldn't set up {GameName}", compileResult.ErrorMessage);
                     return null;
                 }
 
@@ -229,6 +233,7 @@ namespace reflict_mod_manager.ViewModels
                 if (!pathsResult.Success)
                 {
                     PlayError = pathsResult.ErrorMessage;
+                    NotifyFailure($"Couldn't link {GameName}'s external folders", pathsResult.ErrorMessage);
 
                     // The first setup only counts as done once the PATHs are linked
                     if (isFirstSetup)
@@ -269,6 +274,18 @@ namespace reflict_mod_manager.ViewModels
         }
 
         /// <summary>
+        /// Records a failed Setup/Play in the notification center.
+        /// Inline PlayError disappears with the page, this one does not.
+        /// </summary>
+        private void NotifyFailure(string title, string message) =>
+            _notifications.Publish(new Notification
+            {
+                Severity = NotificationSeverity.Error,
+                Title = title,
+                Detail = message
+            });
+
+        /// <summary>
         /// Compiles the selected profile, used for first-time setup.
         /// Note: This is the same as Play, but without launching afterward.
         /// </summary>
@@ -295,6 +312,7 @@ namespace reflict_mod_manager.ViewModels
 
             _logger.LogWarning("Failed to launch {GameName} ({ErrorType}): {ErrorMessage}", GameName, launchResult.ErrorType, launchResult.ErrorMessage);
             PlayError = launchResult.ErrorMessage;
+            NotifyFailure($"Couldn't launch {GameName}", launchResult.ErrorMessage);
         }
 
         // ---- Mods Tab ----
@@ -358,7 +376,13 @@ namespace reflict_mod_manager.ViewModels
             }
 
             // --- Rebuild the rows from updated profile load order and library ---
-            var library = _modLibraryService.ListModsForGame(Entry.Id).ToDictionary(mod => mod.ModId);
+            var library = _modLibraryService.ListModsForGame(Entry.Id, out var manifestIssues).ToDictionary(mod => mod.ModId);
+
+            // RF23: a mod whose manifest can't be read is skipped above, so it would silently drop
+            // out of the profile's list (and out of the next compilation).
+            _notifications.PublishManifestIssues(manifestIssues, "mod-manifest", "mod",
+                $"This mod stays out of {GameName}'s list until Reflict can read the file again.");
+
             foreach (var reference in SelectedProfile.ModLoadOrder)
             {
                 if (!library.TryGetValue(reference.ModId, out var mod))

@@ -226,10 +226,12 @@ namespace reflict_mod_manager
             services.AddSingleton<IFilePickerService>(new FilePickerService(mainWindow));
 
             // ViewModels
+            services.AddSingleton<NotificationCenter>();
             services.AddSingleton<HomeViewModel>();
             services.AddSingleton<HelpViewModel>();
             services.AddSingleton<SettingsViewModel>();
             services.AddSingleton<CreditsViewModel>();
+            services.AddSingleton<NotificationsViewModel>();
             services.AddSingleton<MainViewModel>();
             services.AddSingleton<Func<HomeViewModel>>(sp => sp.GetRequiredService<HomeViewModel>);
 

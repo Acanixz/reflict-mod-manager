@@ -135,9 +135,12 @@ namespace reflict_mod_manager.Services
             return result;
         }
 
-        public List<Mod> ListModsForGame(string gameId)
+        public List<Mod> ListModsForGame(string gameId) => ListModsForGame(gameId, out _);
+
+        public List<Mod> ListModsForGame(string gameId, out List<ManifestIssue> failures)
         {
             var mods = new List<Mod>();
+            failures = new List<ManifestIssue>();
 
             var gameFolderPath = gameEntryService.FindGameFolderPath(gameId);
             if (gameFolderPath is null)
@@ -153,7 +156,15 @@ namespace reflict_mod_manager.Services
                 if (readResult.Success && readResult.Value is not null)
                     mods.Add(readResult.Value);
                 else
+                {
                     logger.LogWarning("Skipping malformed mod manifest at {ManifestPath}: {ErrorMessage}", manifestPath, readResult.ErrorMessage);
+                    failures.Add(new ManifestIssue
+                    {
+                        ManifestPath = manifestPath,
+                        ErrorType = readResult.ErrorType,
+                        ErrorMessage = readResult.ErrorMessage
+                    });
+                }
             }
 
             return mods;

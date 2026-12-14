@@ -19,23 +19,28 @@ namespace reflict_mod_manager.ViewModels
         private readonly HomeViewModel _home;
         private readonly Func<AddGameViewModel> _createAddGameViewModel;
         private readonly IGameViewModelFactory _gameViewModelFactory;
+        private readonly NotificationsViewModel _notificationsPage;
 
         public MainViewModel(
             INavigationService navigation,
             IGameEntryService gameEntryService,
+            NotificationCenter notifications,
             HomeViewModel home,
             HelpViewModel help,
             SettingsViewModel settings,
             CreditsViewModel credits,
+            NotificationsViewModel notificationsPage,
             Func<AddGameViewModel> createAddGameViewModel,
             IGameViewModelFactory gameViewModelFactory)
         {
             _navigation = navigation;
             _gameEntryService = gameEntryService;
+            Notifications = notifications;
             _home = home;
             Help = help;
             Settings = settings;
             Credits = credits;
+            _notificationsPage = notificationsPage;
             _createAddGameViewModel = createAddGameViewModel;
             _gameViewModelFactory = gameViewModelFactory;
 
@@ -50,6 +55,7 @@ namespace reflict_mod_manager.ViewModels
             _navigation.NavigateTo(_home);
         }
 
+        public NotificationCenter Notifications { get; }
         public HelpViewModel Help { get; }
         public SettingsViewModel Settings { get; }
         public CreditsViewModel Credits { get; }
@@ -89,13 +95,22 @@ namespace reflict_mod_manager.ViewModels
         private void NavigateCredits() => _navigation.NavigateTo(Credits);
 
         [RelayCommand]
+        private void ShowNotifications() => _navigation.NavigateTo(_notificationsPage);
+
+        [RelayCommand]
         private void AddGame() => _navigation.NavigateTo(_createAddGameViewModel());
 
         private void RefreshLibrary()
         {
-            var entries = _gameEntryService.LoadAll()
+            var entries = _gameEntryService.LoadAll(out var manifestIssues)
                 .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+
+            // RF23: a game whose manifest can't be read is simply absent from the list above, so it
+            // would just go missing from the sidebar with nothing said about it.
+            Notifications.PublishManifestIssues(manifestIssues, "game-manifest", "game",
+                "This game stays out of the library until Reflict can read the file again. Nothing was "
+                + "deleted: its installation, profiles and mods are all still on disk.");
 
             // Merge by Id instead of Clear()+re-add: GameEntry has no value equality.
             // Replacing the selection would make the ListBox's SelectedItem

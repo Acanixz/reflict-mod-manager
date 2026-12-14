@@ -58,6 +58,48 @@
         <Setter Property="VerticalAlignment" Value="Bottom" />
     </Style>
 
+    <!-- STATUS BAR ALERT. Luna gives every Button MinHeight 23 and
+         VerticalAlignment Stretch, which made it fill the bar edge to edge. Padding moves to the
+         TextBlock so the flash layer below can cover the whole button face. -->
+    <Style Selector="StatusBar Button">
+        <Setter Property="MinHeight" Value="18" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <!-- The XP taskbar button asking for attention: the face switches on and off, it does not
+         fade. Hence the doubled keyframes, holding each state for half the cycle with a 1%
+         sliver to cross over in.
+         It is the overlay opacity that animates, not the button background, for two reasons: a
+         KeyFrame setter cannot resolve a DynamicResource, and the normal half of the cycle is a
+         different gradient in Blue and in Dark. Animating a layer on top lets the real button
+         show through as the normal half, which is right in both themes for free.
+         One cycle per second stays well under the 3 Hz flicker threshold (WCAG 2.2, RNF13). -->
+    <Style Selector="StatusBar Button Border.alert-flash">
+        <Style.Animations>
+            <Animation Duration="0:0:1" IterationCount="Infinite">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Opacity" Value="1" />
+                </KeyFrame>
+                <KeyFrame Cue="49%">
+                    <Setter Property="Opacity" Value="1" />
+                </KeyFrame>
+                <KeyFrame Cue="50%">
+                    <Setter Property="Opacity" Value="0" />
+                </KeyFrame>
+                <KeyFrame Cue="99%">
+                    <Setter Property="Opacity" Value="0" />
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Opacity" Value="1" />
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+
     <!-- SIDEBAR NAV BUTTONS -->
     <Style Selector="Button.nav-item">
         <Setter Property="Background" Value="Transparent" />
