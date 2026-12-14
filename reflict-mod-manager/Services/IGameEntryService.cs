@@ -24,6 +24,12 @@ namespace reflict_mod_manager.Services
         /// <summary>Loads every registered game, skipping manifests that are missing or malformed.</summary>
         List<GameEntry> LoadAll();
 
+        /// <summary>
+        /// Same as <see cref="LoadAll()"/>, but also hands back the manifests it had to skip, so the
+        /// interface can warn about them instead of the game quietly vanishing from the library.
+        /// </summary>
+        List<GameEntry> LoadAll(out List<ManifestIssue> failures);
+
         /// <summary>Loads a single registered game from its manifest on disk.</summary>
         /// <returns>Null if no game with this Id is registered or its manifest can't be read.</returns>
         GameEntry? Load(string gameId);

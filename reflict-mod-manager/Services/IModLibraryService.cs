@@ -15,6 +15,12 @@ namespace reflict_mod_manager.Services
         Task<OperationResult<Mod>> ImportModAsync(string gameId, string sourcePath);
         OperationResult RemoveMod(string gameId, string modId);
         List<Mod> ListModsForGame(string gameId);
+
+        /// <summary>
+        /// Same as <see cref="ListModsForGame(string)"/>, but also hands back the manifests it had to
+        /// skip, so the interface can warn about them instead of the mod quietly disappearing.
+        /// </summary>
+        List<Mod> ListModsForGame(string gameId, out List<ManifestIssue> failures);
         OperationResult ValidateModManifest(string manifestPath);
     }
 }

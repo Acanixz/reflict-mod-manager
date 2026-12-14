@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:reflict_mod_manager.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="750" d:DesignHeight="550"
+             x:Class="reflict_mod_manager.Views.NotificationsView"
+             x:DataType="vm:NotificationsViewModel">
+
+    <Grid RowDefinitions="Auto,*">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="Notifications" Classes="title"/>
+                <TextBlock Text="All notifications for this session." Classes="subtitle"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="Clear all" VerticalAlignment="Bottom"
+                    Command="{Binding Center.ClearAllCommand}"
+                    IsVisible="{Binding Center.HasNotifications}"/>
+        </Grid>
+
+        <!-- Nothing new: say what the page is for, since the status bar alert is the only way in -->
+        <TextBlock Grid.Row="1" Margin="0,24,0,0" VerticalAlignment="Top" Opacity="0.7"
+                   TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"
+                   IsVisible="{Binding !Center.HasNotifications}"
+                   Text="No notifications to display. Any errors or warnings you find will appear here."/>
+
+        <!-- Same shape as the Help page: one Expander per item, summary collapsed, detail inside -->
+        <Border Grid.Row="1" Margin="0,16,0,0" IsVisible="{Binding Center.HasNotifications}">
+            <ScrollViewer>
+                <ItemsControl ItemsSource="{Binding Notifications}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:Notification">
+                            <Expander Margin="0,0,0,6">
+                                <Expander.Header>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBlock Grid.Column="0" Text="{Binding Title}"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding TimeText}"
+                                                   FontSize="11" Opacity="0.75" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Expander.Header>
+                                <StackPanel Margin="4,8" Spacing="6">
+                                    <TextBlock Text="{Binding SeverityText}" FontWeight="Bold" FontSize="11" Opacity="0.75"/>
+                                    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap"
+                                               MaxWidth="640" HorizontalAlignment="Left"/>
+                                </StackPanel>
+                            </Expander>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>
