@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using reflict_mod_manager.Helpers;
 using MsBox.Avalonia.Enums;
+using reflict_mod_manager.Models;
 using reflict_mod_manager.Services;
 using reflict_mod_manager.ViewModels;
 using reflict_mod_manager.Views;
@@ -34,34 +35,70 @@ namespace reflict_mod_manager
                 // Prevent shutdown while the splash window is up
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
+                // Preload settings so splash can be hidden before service provider is built
+                var settingsService = new SettingsService(NullLogger<SettingsService>.Instance);
+                var settings = settingsService.Load();
+
                 var splashViewModel = new SplashViewModel();
                 var splash = new SplashWindow { DataContext = splashViewModel };
-                desktop.MainWindow = splash;
-                splash.Show();
 
-                _ = StartupAsync(desktop, splash, splashViewModel);
+                if (settings.ShowSplashScreen)
+                {
+                    desktop.MainWindow = splash;
+                    splash.Show();
+                }
+
+                _ = RunStartupAsync(desktop, splash, splashViewModel, settingsService, settings);
             }
 
             base.OnFrameworkInitializationCompleted();
         }
 
         /// <summary>
+        /// Guards the startup chain from an exception without a proper error handler.
+        /// </summary>
+        private static async Task RunStartupAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashWindow splash,
+            SplashViewModel splashViewModel, ISettingsService settingsService, AppSettings settings)
+        {
+            try
+            {
+                await StartupAsync(desktop, splash, splashViewModel, settingsService, settings);
+            }
+            catch (Exception ex)
+            {
+                // The file logger lives in the container, which may be exactly what failed.
+                Trace.WriteLine($"Reflict failed to start: {ex}");
+                desktop.Shutdown();
+            }
+        }
+
+        /// <summary>
         /// Builds the service/ViewModel graph while the splash window is up, then hands off to the
         /// real MainWindow.
         /// </summary>
-        private static async Task StartupAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashWindow splash, SplashViewModel splashViewModel)
+        private static async Task StartupAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashWindow splash,
+            SplashViewModel splashViewModel, ISettingsService settingsService, AppSettings settings)
         {
+            Task Pause(int milliseconds) => splash.IsVisible ? Task.Delay(milliseconds) : Task.CompletedTask;
+
             // --- Permissions check ---
             splashViewModel.StatusText = "Checking permissions...";
             splashViewModel.Progress = 10;
-            await Task.Delay(200);
+            await Pause(200);
 
             // Show admin warning if user is unelevated, or debug warning.
             if (!IsRunningAsAdministrator())
             {
                 if (!Debugger.IsAttached)
                 {
-                    await HandleMissingAdminPrivilegeAsync(desktop, splashViewModel);
+                    // Splash is required to show the admin consent dialog
+                    if (!splash.IsVisible)
+                    {
+                        desktop.MainWindow = splash;
+                        splash.Show();
+                    }
+
+                    await HandleMissingAdminPrivilegeAsync(desktop, splashViewModel, settingsService, settings);
                     return;
                 }
 
@@ -69,10 +106,17 @@ namespace reflict_mod_manager
                 _ = ShowDebuggerNotElevatedWarningAsync();
             }
 
+            // Try to claim the single-instance lock. Closes if there's already a running instance.
+            if (!SingleInstance.Claim())
+            {
+                desktop.Shutdown();
+                return;
+            }
+
             // --- Load Settings ---
             splashViewModel.StatusText = "Loading settings...";
             splashViewModel.Progress = 20;
-            await Task.Delay(200);
+            await Pause(200);
 
             var mainWindow = new MainWindow();
             var provider = BuildServiceProvider(mainWindow);
@@ -84,18 +128,22 @@ namespace reflict_mod_manager
 
             var mainViewModel = provider.GetRequiredService<MainViewModel>();
             mainWindow.DataContext = mainViewModel;
-            await Task.Delay(200);
+            await Pause(200);
 
             // --- Ready ---
             splashViewModel.StatusText = "Ready!";
             splashViewModel.Progress = 100;
-            await Task.Delay(350);
+            await Pause(350);
 
             desktop.MainWindow = mainWindow;
             mainWindow.Show();
             splash.Close();
 
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
+
+            // A second launch rings this; same way back as the tray icon's menu.
+            var tray = provider.GetRequiredService<TrayController>();
+            SingleInstance.OnSignal(tray.Restore);
         }
 
         /// <summary>
@@ -115,12 +163,10 @@ namespace reflict_mod_manager
         /// <summary>
         /// Shows the admin consent dialog and relaunches the app elevated if the user grants it.
         /// </summary>
-        private static async Task HandleMissingAdminPrivilegeAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashViewModel splashViewModel)
+        private static async Task HandleMissingAdminPrivilegeAsync(IClassicDesktopStyleApplicationLifetime desktop,
+            SplashViewModel splashViewModel, ISettingsService settingsService, AppSettings settings)
         {
-            // Runs before the service provider (and its file log) exists.
-            var settingsService = new SettingsService(NullLogger<SettingsService>.Instance);
-            var settings = settingsService.Load();
-
+            // Check admin access after settings and logs are loaded
             if (!settings.SkipAdminElevationExplanation)
             {
                 splashViewModel.StatusText = "Waiting for administrator access...";
@@ -227,6 +273,7 @@ namespace reflict_mod_manager
 
             // ViewModels
             services.AddSingleton<NotificationCenter>();
+            services.AddSingleton(sp => new TrayController(mainWindow, sp.GetRequiredService<ISettingsService>()));
             services.AddSingleton<HomeViewModel>();
             services.AddSingleton<HelpViewModel>();
             services.AddSingleton<SettingsViewModel>();

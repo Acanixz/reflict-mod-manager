@@ -1,6 +1,62 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+    <Styles.Resources>
+        <!-- TRAY MENU.
+             On Win32 the system tray's context menu is not a native HMENU: Avalonia renders it as
+             a MenuFlyoutPresenter inside a transparent popup window. Luna themes Menu, MenuItem and
+             ContextMenu, but not MenuFlyoutPresenter, and a templated control Luna doesn't cover
+             renders nothing at all, so without this the tray menu would open empty. The MenuItems
+             inside it are Luna's. -->
+        <ControlTheme x:Key="{x:Type MenuFlyoutPresenter}" TargetType="MenuFlyoutPresenter">
+            <Setter Property="Background" Value="{DynamicResource ReflictContentBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ReflictCardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            Padding="{TemplateBinding Padding}">
+                        <ItemsPresenter ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+    </Styles.Resources>
+
+    <!-- TRAY MENU POPUP.
+         The popup that hosts the tray menu is a real Window (Avalonia.Win32's private
+         TrayIconImpl.TrayPopupRoot), so Luna's ControlTheme for Window applies to it: that theme
+         forces ExtendClientAreaToDecorationsHint and puts a managed <TitleBar/> in the chrome
+         layer, whose caption binds to $parent[Window].Title. The popup never sets a Title, and
+         Avalonia's default for it is the literal "Window" - which is exactly what showed up
+         framing the menu.
+         The popup can't be selected by type (private nested class) or by name (its Name embeds
+         the tray ToolTipText), so it is matched by the shape no other window in Reflict has:
+         SystemDecorations None together with ShowInTaskbar False. SplashWindow is the only other
+         window using SystemDecorations None, and it sets ShowInTaskbar True, so it is not caught.
+         The template is replaced outright rather than only hiding the title bar, which also drops
+         Luna's engraved frame, surface background and 150x50 minimum around what should be a bare
+         menu. -->
+    <Style Selector="Window[SystemDecorations=None][ShowInTaskbar=False]">
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="ExtendClientAreaToDecorationsHint" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Name="PART_TransparencyFallback" IsHitTestVisible="False" />
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
     <!-- TOOLTIP (Global enable) -->
     <Style Selector="Control">
         <Setter Property="ToolTip.ShowOnDisabled" Value="True" />

@@ -18,6 +18,7 @@ namespace reflict_mod_manager.ViewModels
     /// <param name="filePickerService"></param>
     /// <param name="navigation"></param>
     /// <param name="notifications"></param>
+    /// <param name="tray"></param>
     /// <param name="createHome"></param>
     /// <param name="createAddGameViewModel"></param>
     /// <param name="gameViewModelLogger"></param>
@@ -30,6 +31,7 @@ namespace reflict_mod_manager.ViewModels
         IFilePickerService filePickerService,
         INavigationService navigation,
         NotificationCenter notifications,
+        TrayController tray,
         Func<HomeViewModel> createHome,
         Func<AddGameViewModel> createAddGameViewModel,
         ILogger<GameViewModel> gameViewModelLogger) : IGameViewModelFactory
@@ -44,7 +46,7 @@ namespace reflict_mod_manager.ViewModels
         /// <returns>a new GameViewModel instance</returns>
         public GameViewModel Create(GameEntry entry) =>
             new(gameEntryService.Load(entry.Id) ?? entry, gameEntryService, compilationService, pathMappingService,
-                modLibraryService, conflictDetectionService, filePickerService, navigation, notifications, createHome(),
-                createAddGameViewModel, gameViewModelLogger);
+                modLibraryService, conflictDetectionService, filePickerService, navigation, notifications, tray,
+                createHome(), createAddGameViewModel, gameViewModelLogger);
     }
 }

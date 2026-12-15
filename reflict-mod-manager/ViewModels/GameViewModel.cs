@@ -31,6 +31,7 @@ namespace reflict_mod_manager.ViewModels
         private readonly IFilePickerService _filePickerService;
         private readonly INavigationService _navigation;
         private readonly NotificationCenter _notifications;
+        private readonly TrayController _tray;
         private readonly HomeViewModel _home;
         private readonly Func<AddGameViewModel> _createAddGameViewModel;
         private readonly ILogger<GameViewModel> _logger;
@@ -45,6 +46,7 @@ namespace reflict_mod_manager.ViewModels
             IFilePickerService filePickerService,
             INavigationService navigation,
             NotificationCenter notifications,
+            TrayController tray,
             HomeViewModel home,
             Func<AddGameViewModel> createAddGameViewModel,
             ILogger<GameViewModel> logger)
@@ -58,6 +60,7 @@ namespace reflict_mod_manager.ViewModels
             _filePickerService = filePickerService;
             _navigation = navigation;
             _notifications = notifications;
+            _tray = tray;
             _home = home;
             _createAddGameViewModel = createAddGameViewModel;
             _logger = logger;
@@ -307,6 +310,9 @@ namespace reflict_mod_manager.ViewModels
             {
                 _logger.LogInformation("Launched {GameName} from profile '{ProfileName}' at {GameInstallationPath}",
                     GameName, SelectedProfile?.ProfileName, gameInstallationPath);
+
+                _home.RememberLastPlayed(Entry.Id);
+                _tray.HideWhilePlaying();
                 return;
             }
 
