@@ -27,17 +27,15 @@
                 </Border>
                 <Border Grid.Column="1" Margin="4" Padding="12" BorderThickness="1" BorderBrush="{DynamicResource ReflictCardBorderBrush}" CornerRadius="4">
                     <StackPanel Spacing="4">
-                        <TextBlock Text="2 - Pick a profile" FontWeight="Bold"/>
-                        <TextBlock Text="Create your default profile, then add more as needed.
-                                (Note: multi-profile support isn't available yet)"
+                        <TextBlock Text="2 - Set it up" FontWeight="Bold"/>
+                        <TextBlock Text="Confirm the install path, saved game folders and exclusions. That creates the &quot;Vanilla&quot; profile for you."
                                    TextWrapping="Wrap" FontSize="11" Opacity="0.8"/>
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="2" Margin="4" Padding="12" BorderThickness="1" BorderBrush="{DynamicResource ReflictCardBorderBrush}" CornerRadius="4">
                     <StackPanel Spacing="4">
                         <TextBlock Text="3 - Enable mods" FontWeight="Bold"/>
-                        <TextBlock Text="Add mods manually or import ZIP files. 
-                                (Note: this step isn't available yet)"
+                        <TextBlock Text="Import each mod from its own folder, order them and press Play."
                                    TextWrapping="Wrap" FontSize="11" Opacity="0.8"/>
                     </StackPanel>
                 </Border>
@@ -73,12 +71,12 @@
             </Border>
         </StackPanel>
 
-        <Border Grid.Row="1" IsVisible="{Binding HasGames}" VerticalAlignment="Bottom" BorderThickness="1" BorderBrush="{DynamicResource ReflictCardBorderBrush}" CornerRadius="4" Padding="14" Margin="0,16,0,0">
+        <Border Grid.Row="1" IsVisible="{Binding ShowTipOfTheDay}" VerticalAlignment="Bottom" BorderThickness="1" BorderBrush="{DynamicResource ReflictCardBorderBrush}" CornerRadius="4" Padding="14" Margin="0,16,0,0">
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <TextBlock Text="i" FontWeight="Bold" Foreground="{DynamicResource ReflictTipIconBrush}" FontSize="20"/>
                 <StackPanel Spacing="2">
                     <TextBlock Text="Tip of the day" FontWeight="Bold"/>
-                    <TextBlock Text="Work in progress.."
+                    <TextBlock Text="Your original game folder is never modified. Each profile is built from hardlinks, so mods cost almost no extra disk space."
                                TextWrapping="Wrap" FontSize="11" Opacity="0.8" MaxWidth="480"/>
                 </StackPanel>
             </StackPanel>

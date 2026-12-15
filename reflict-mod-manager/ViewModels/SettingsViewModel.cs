@@ -28,9 +28,13 @@ namespace reflict_mod_manager.ViewModels
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsLightTheme))]
         [NotifyPropertyChangedFor(nameof(IsDarkTheme))]
+        [NotifyPropertyChangedFor(nameof(HasChanges))]
+        [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
         public partial AppTheme Theme { get; set; }
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasChanges))]
+        [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
         public partial bool FollowSystemTheme { get; set; }
 
         public bool IsLightTheme
@@ -46,15 +50,18 @@ namespace reflict_mod_manager.ViewModels
         }
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasChanges))]
+        [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
         public partial bool ShowSplashScreen { get; set; }
 
         [ObservableProperty]
-        public partial bool OpenLastPlayedGame { get; set; }
-
-        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasChanges))]
+        [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
         public partial bool ShowTipsOnHomeScreen { get; set; }
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasChanges))]
+        [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
         public partial bool MinimizeWhilePlaying { get; set; }
 
         partial void OnThemeChanged(AppTheme value) => ApplyTheme();
@@ -64,9 +71,20 @@ namespace reflict_mod_manager.ViewModels
         public partial string? SaveError { get; set; }
 
         /// <summary>
+        /// Whether anything is waiting to be applied. AppSettings is a class, not a record, so
+        /// there is no value equality to lean on; the editable fields are compared one by one.
+        /// </summary>
+        public bool HasChanges =>
+            Theme != _savedSettings.Theme ||
+            FollowSystemTheme != _savedSettings.FollowSystemTheme ||
+            ShowSplashScreen != _savedSettings.ShowSplashScreen ||
+            ShowTipsOnHomeScreen != _savedSettings.ShowTipsOnHomeScreen ||
+            MinimizeWhilePlaying != _savedSettings.MinimizeWhilePlaying;
+
+        /// <summary>
         /// Saves and applies the settings. Shows an error and reverts if saving fails.
         /// </summary>
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(HasChanges))]
         private void Apply()
         {
             var settings = BuildSettings();
@@ -80,8 +98,15 @@ namespace reflict_mod_manager.ViewModels
 
             _savedSettings = settings;
             SaveError = null;
+
+            // Triggers state changes, since no property setter ran to refresh "HasChanges".
+            NotifyChangeState();
         }
 
+        /// <summary>
+        /// Discards the pending changes and leaves the screen. Stays enabled even with nothing
+        /// changed, because it doubles as the way out of the page.
+        /// </summary>
         [RelayCommand]
         private void Cancel()
         {
@@ -98,23 +123,41 @@ namespace reflict_mod_manager.ViewModels
             Theme = settings.Theme;
             FollowSystemTheme = settings.FollowSystemTheme;
             ShowSplashScreen = settings.ShowSplashScreen;
-            OpenLastPlayedGame = settings.OpenLastPlayedGame;
             ShowTipsOnHomeScreen = settings.ShowTipsOnHomeScreen;
             MinimizeWhilePlaying = settings.MinimizeWhilePlaying;
             ApplyTheme();
+
+            // Setting a property to the value it already held raises nothing, so the command state
+            // is refreshed explicitly instead of relying on the setters above.
+            NotifyChangeState();
         }
 
-        private AppSettings BuildSettings() => new()
+        private void NotifyChangeState()
         {
-            Theme = Theme,
-            FollowSystemTheme = FollowSystemTheme,
-            ShowSplashScreen = ShowSplashScreen,
-            OpenLastPlayedGame = OpenLastPlayedGame,
-            ShowTipsOnHomeScreen = ShowTipsOnHomeScreen,
-            MinimizeWhilePlaying = MinimizeWhilePlaying,
-            SkipAdminElevationExplanation = _savedSettings.SkipAdminElevationExplanation,
-            LastPlayedGameId = _savedSettings.LastPlayedGameId
-        };
+            OnPropertyChanged(nameof(HasChanges));
+            ApplyCommand.NotifyCanExecuteChanged();
+        }
+
+        /// <summary>
+        /// Builds an AppSettings object from the current settings in the Viewmodel.
+        /// Unedited fields are re-read from disk to prevent data desyncing.
+        /// </summary>
+        /// <returns></returns>
+        private AppSettings BuildSettings()
+        {
+            var current = _settingsService.Load();
+
+            return new AppSettings
+            {
+                Theme = Theme,
+                FollowSystemTheme = FollowSystemTheme,
+                ShowSplashScreen = ShowSplashScreen,
+                ShowTipsOnHomeScreen = ShowTipsOnHomeScreen,
+                MinimizeWhilePlaying = MinimizeWhilePlaying,
+                SkipAdminElevationExplanation = current.SkipAdminElevationExplanation,
+                LastPlayedGameId = current.LastPlayedGameId
+            };
+        }
 
         private void ApplyTheme()
         {
