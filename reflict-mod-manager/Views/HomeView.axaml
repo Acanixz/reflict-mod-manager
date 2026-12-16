@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:reflict_mod_manager.ViewModels"
              xmlns:conv="using:Avalonia.Data.Converters"
+             xmlns:helpers="using:reflict_mod_manager.Helpers"
              mc:Ignorable="d" d:DesignWidth="750" d:DesignHeight="550"
              x:Class="reflict_mod_manager.Views.HomeView"
              x:DataType="vm:HomeViewModel">
@@ -54,12 +55,8 @@
             <Border BorderThickness="1" BorderBrush="{DynamicResource ReflictCardBorderBrush}" CornerRadius="4" Padding="14" IsVisible="{Binding ContinueGame, Converter={x:Static conv:ObjectConverters.IsNotNull}}">
                 <Grid ColumnDefinitions="220,*">
                     <Border Grid.Column="0" Background="#2B2F3A" CornerRadius="3" Height="120" ClipToBounds="True">
-                        <Grid>
-                            <Image Source="{Binding ContinueGame.ThumbnailPath, Converter={StaticResource PathToBitmapConverter}}" Stretch="UniformToFill"/>
-                            <TextBlock Text="GAME THUMBNAIL" Foreground="White" Opacity="0.5" FontSize="10"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       IsVisible="{Binding ContinueGame.ThumbnailPath, Converter={x:Static conv:StringConverters.IsNullOrEmpty}}"/>
-                        </Grid>
+                        <Image Stretch="UniformToFill"
+                               Source="{Binding ContinueGame.ThumbnailPath, Converter={StaticResource PathToBitmapConverter}, ConverterParameter={x:Static helpers:AppImages.NoThumbnail}}"/>
                     </Border>
                     <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" Spacing="6">
                         <TextBlock Text="CONTINUE" FontSize="10" FontWeight="Bold" Opacity="0.6"/>

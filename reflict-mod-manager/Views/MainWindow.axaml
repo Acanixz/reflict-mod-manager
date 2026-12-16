@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:reflict_mod_manager.ViewModels"
         xmlns:models="using:reflict_mod_manager.Models"
-        xmlns:conv="using:Avalonia.Data.Converters"
+        xmlns:helpers="using:reflict_mod_manager.Helpers"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="650"
@@ -74,12 +74,8 @@
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="models:GameEntry">
                         <Grid ColumnDefinitions="16,*" ColumnSpacing="6">
-                            <Grid Grid.Column="0" Width="16" Height="16">
-                                <Image Source="/Assets/PlaceholderIcon.png" Width="16" Height="16"
-                                       IsVisible="{Binding IconPath, Converter={x:Static conv:StringConverters.IsNullOrEmpty}}"/>
-                                <Image Source="{Binding IconPath, Converter={StaticResource PathToBitmapConverter}}" Width="16" Height="16"
-                                       IsVisible="{Binding IconPath, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
-                            </Grid>
+                            <Image Grid.Column="0" Width="16" Height="16"
+                                   Source="{Binding IconPath, Converter={StaticResource PathToBitmapConverter}, ConverterParameter={x:Static helpers:AppImages.NoIcon}}"/>
                             <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" VerticalAlignment="Center"/>
                         </Grid>
                     </DataTemplate>

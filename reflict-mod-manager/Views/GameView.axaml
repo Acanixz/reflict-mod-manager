@@ -5,6 +5,7 @@
              xmlns:vm="using:reflict_mod_manager.ViewModels"
              xmlns:models="using:reflict_mod_manager.Models"
              xmlns:conv="using:Avalonia.Data.Converters"
+             xmlns:helpers="using:reflict_mod_manager.Helpers"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
              x:Class="reflict_mod_manager.Views.GameView"
              x:DataType="vm:GameViewModel">
@@ -12,14 +13,21 @@
     <Grid RowDefinitions="Auto,*">
 
         <!-- Header -->
-        <Border Grid.Row="0" Height="120" Background="#2B2F3A" CornerRadius="4" Margin="0,0,0,12">
+        <Border Grid.Row="0" Height="120" CornerRadius="4" Margin="0,0,0,12">
+            <!-- Background for missing thumbnail image -->
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Offset="0" Color="#2B43AD"/>
+                    <GradientStop Offset="0.5" Color="#264AB4"/>
+                    <GradientStop Offset="1" Color="#2B43AD"/>
+                </LinearGradientBrush>
+            </Border.Background>
             <Grid>
+                <!-- Thumbnail image -->
+                <Image Source="{x:Static helpers:AppImages.NoThumbnail}" Stretch="Uniform"/>
                 <Image Source="{Binding ThumbnailPath, Converter={StaticResource PathToBitmapConverter}}" Stretch="UniformToFill"/>
-                <TextBlock Text="GAME THUMBNAIL" Foreground="White" Opacity="0.4" FontSize="11"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           IsVisible="{Binding ThumbnailPath, Converter={x:Static conv:StringConverters.IsNullOrEmpty}}"/>
                 <!-- Dark Scrim to ensure text readability -->
-                <Border CornerRadius="4" IsVisible="{Binding ThumbnailPath, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}">
+                <Border CornerRadius="4">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
                             <GradientStop Offset="0" Color="#00000000"/>
