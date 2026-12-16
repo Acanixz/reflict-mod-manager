@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Reflict (Debug)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/reflict-mod-manager/bin/Debug/net10.0/reflict-mod-manager.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/reflict-mod-manager/bin/Debug/net10.0",
+      "console": "internalConsole",
+      "stopAtEntry": false
+    }
+  ]
+}
