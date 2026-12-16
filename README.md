@@ -4,8 +4,12 @@
 # Reflict Mod Manager
 Reflict is a mod manager for legacy PC games, developed as part of a Capstone Project at UNIVALI. 
 
+![Add game screen, with details for The Sims Legacy Collection](docs/screenshots/AddGame.png)
+
 ## How does it work?
 The program builds a parallel installation of the game out of hard links, which points at the original files without taking up extra disk space, and then layers the mods on top of it.
+
+![Mods screen, containing a detected conflict](docs/screenshots/ConflictDetection.png)
 
 Many legacy games keep saves and settings outside their install folder, usually somewhere under Documents. Those folders are declared when a game is registered, and Reflict preserves whatever is already inside them and redirects each one to the active profile with a link. Mods can target them as well, and removing the game puts the original content back.
 
